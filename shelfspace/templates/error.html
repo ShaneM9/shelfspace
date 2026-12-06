@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="empty"><h1>{{ status }}</h1><p>{{ message }}</p><a class="button" href="{{ url_for('main.home') }}">Return home</a></div>
+{% endblock %}

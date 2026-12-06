@@ -1,0 +1,8 @@
+Flask>=3.1,<4
+SQLAlchemy>=2.0,<3
+Flask-SQLAlchemy>=3.1,<4
+Flask-Migrate>=4,<5
+Waitress>=3.0.2,<4
+Pillow>=11,<13
+keyring>=25,<26
+requests>=2.32.4,<3

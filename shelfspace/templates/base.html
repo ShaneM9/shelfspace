@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<title>{% block title %}Shelfspace{% endblock %}</title>
+<link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body class="{{ 'no-motion' if not prefs.motion }}" style="--accent:{{ prefs.accent }}">
+{% from "_components.html" import icon %}
+<header class="topbar">
+  <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static',filename='logo.svg') }}" alt="" width="39" height="39"><strong>Shelfspace</strong></a>
+  <nav aria-label="Main navigation">
+    <a href="{{ url_for('main.search') }}" data-modal>{{ icon('search') }} <span>Search</span></a>
+    <a href="{{ url_for('main.settings') }}">{{ icon('settings') }} <span>Settings</span></a>
+  </nav>
+</header>
+<main id="page-content">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% for category, message in messages %}<p class="notice {{ category }}" role="status">{{ message }}</p>{% endfor %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="footer">
+  <a href="{{ url_for('main.about') }}">About and credits</a>
+  <form action="{{ url_for('main.exit_app') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="quiet">Exit Shelfspace</button></form>
+</footer>
+<dialog id="app-dialog" aria-label="Shelfspace" class="dialog">
+  <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
+  <div id="dialog-content" aria-live="polite"></div>
+</dialog>
+<dialog id="provider-dialog" aria-labelledby="provider-heading" class="dialog provider-dialog">
+  <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
+  <h2 id="provider-heading">Search for metadata</h2>
+  <form id="provider-form" class="inline-form">
+    <label>Title<input name="q" required maxlength="150"></label>
+    <label>Provider<select name="provider"><option value="preferred">Preferred</option><option value="all">All enabled</option></select></label>
+    <label>Release year<input name="year" type="number" min="1" max="9999"></label>
+    <label class="check" id="provider-platform-filter" hidden><input name="strict_platform" type="checkbox" value="yes"> Selected platform only</label>
+    <button class="button secondary">Search</button>
+  </form>
+  <p id="provider-status" role="status"></p>
+  <div id="provider-results"></div>
+  <div class="actions"><button type="button" class="button secondary" data-close>Cancel</button><button id="provider-choose" type="button" class="button" disabled>Use selected result</button></div>
+</dialog>
+</body>
+</html>

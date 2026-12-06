@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<div class="modal-body" data-dialog-title="{{ 'Edit list' if record else 'New list' }}">
+<h1>{{ 'Edit list' if record else 'New list' }}</h1>
+<form method="post" action="{{ request.path }}" enctype="multipart/form-data" data-dirty>
+{{ ui.csrf() }}
+<div class="form-grid">
+{{ ui.field('name','Name','text',record.name if record else '',true) }}
+{{ ui.field('position','Display order','number',record.position if record else '') }}
+<label class="full">Description<textarea name="description" rows="3">{{ record.description or '' if record else '' }}</textarea></label>
+<label>Upload list cover<input type="file" name="image" accept="image/*"></label>
+{% if record %}<label>Choose list cover<select name="cover_item"><option value="">Keep current cover</option><option value="placeholder">Use generated cover</option>{% for member in record.memberships if member.item.front %}<option value="{{ member.item_id }}">{{ member.item.title.title }}</option>{% endfor %}</select></label>{% endif %}
+</div>
+{% if record and record.memberships %}<details><summary>Reorder items</summary><div class="form-grid">{% for member in record.memberships|sort(attribute='position') %}{{ ui.field('position_'~member.item_id,member.item.title.title,'number',member.position) }}{% endfor %}</div></details>{% endif %}
+<div class="actions"><button class="button">Save list</button></div>
+</form></div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}About · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading"><div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>About and credits</h1><p>Shelfspace {{ app_version }} · Your collection. Your universe.</p></div></div>
+<div class="settings-card">
+<h2>Metadata providers</h2>
+<a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img width="160" src="{{ url_for('static', filename='tmdb.svg') }}" alt="The Movie Database"></a>
+<p>Video game metadata and artwork are provided by <a href="https://www.igdb.com/" target="_blank" rel="noopener noreferrer">IGDB</a>.</p>
+<p>Movie and television metadata and artwork are provided by <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">TMDB</a>.</p>
+<p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+<p>Credential-free metadata sources include <a href="https://www.tvmaze.com/api">TVmaze</a> (CC BY-SA 4.0), <a href="https://www.wikidata.org/wiki/Wikidata:Licensing">Wikidata</a> (CC0), and the <a href="https://github.com/libretro/libretro-database">Libretro database</a> (CC BY-SA 4.0). Wikimedia Commons file credits appear with downloaded covers.</p>
+<h2>Third-party libraries</h2>
+<p>Python, Flask, Jinja, SQLAlchemy, Flask-SQLAlchemy, Alembic, Flask-Migrate, SQLite, Waitress, Pillow, Requests, Keyring and PyInstaller.</p>
+</div>
+{% endblock %}

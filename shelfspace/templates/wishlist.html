@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}Wishlist · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading"><div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>Wishlist</h1></div>
+<a class="button" href="{{ url_for('main.add_item',status='wishlist') }}" data-modal>＋ Add item</a></div>
+{{ ui.blades(blades) }}
+{% endblock %}

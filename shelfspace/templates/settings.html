@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}Settings · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading"><div><a href="{{ url_for('main.home') }}" class="crumb">← Home</a><h1>Settings</h1></div></div>
+<div class="settings-layout">
+<nav class="settings-nav" aria-label="Settings sections">
+<a href="#preferences">General and appearance</a><a href="#platforms">Platforms</a><a href="#formats">Formats</a><a href="#integrations">Metadata Providers</a><a href="#storage">Storage and maintenance</a><a href="#backup">Backup and restore</a><a href="{{ url_for('main.about') }}">About and credits</a>
+</nav>
+<div>
+<section class="settings-card" id="preferences">
+<h2>General and appearance</h2>
+<form action="{{ url_for('main.save_preferences') }}" method="post" data-dirty>
+{{ ui.csrf() }}
+<div class="form-grid">
+{% for key, (label, values) in options.items() %}<label>{{ label }}<select name="{{ key }}">{% for value, text in values.items() %}<option value="{{ value }}" {{ 'selected' if prefs[key]==value }}>{{ text }}</option>{% endfor %}</select></label>{% endfor %}
+{{ ui.field('currency','Default currency','text',prefs.currency) }}
+{{ ui.field('language','Preferred language (e.g. en-GB)','text',prefs.language) }}
+{{ ui.field('accent','Accent colour','color',prefs.accent) }}
+<label>WebP image quality<input name="image_quality" type="number" min="50" max="95" value="{{ prefs.image_quality }}"></label>
+<label>Maximum screenshots per title<input name="screenshot_limit" type="number" min="0" max="10" value="{{ prefs.screenshot_limit }}"></label>
+</div>
+<div class="toggle-grid">{% for key, label in toggles.items() %}<label class="check"><input type="checkbox" name="{{ key }}" {{ 'checked' if prefs[key] }}>{{ label }}</label>{% endfor %}</div>
+<button class="button">Save preferences</button>
+</form>
+</section>
+<section class="settings-card" id="platforms"><h2>Platforms</h2><p class="muted">Smaller display order numbers appear first.</p>
+{% for row in [none] + platforms %}
+<details><summary>{{ row.name if row else 'Add custom platform' }}{% if row and not row.visible %} <small class="muted">Hidden</small>{% endif %}</summary>
+<form action="{{ url_for('main.platform_settings',identifier=row.id) if row else url_for('main.platform_settings') }}" method="post" enctype="multipart/form-data" data-dirty>
+{{ ui.csrf() }}<div class="form-grid">
+{{ ui.field('name','Platform name','text',row.name if row else '',true) }}
+{{ ui.field('position','Display order','number',row.position if row else 100) }}
+{{ ui.field('ratio','Case width / height','decimal',row.ratio if row else 0.73) }}
+{{ ui.field('accent','Accent (optional hex colour)','text',row.accent if row else '') }}
+{{ ui.field('igdb','IGDB platform ID','number',row.mappings.get('igdb') if row and row.mappings else '') }}
+<label>Logo<input name="image" type="file" accept="image/*"></label>
+</div>
+<label class="check"><input type="checkbox" name="visible" {{ 'checked' if not row or row.visible }}>Show this platform</label>
+{% if row and row.logo_id %}<label class="check"><input type="checkbox" name="remove_logo" value="yes">Remove current logo</label>{% endif %}
+<button class="button secondary">Save platform</button></form>
+</details>
+{% endfor %}
+<form class="actions" action="{{ url_for('main.platform_settings') }}" method="post">{{ ui.csrf() }}<button class="button secondary" name="action" value="reset">Reset platform display</button></form>
+</section>
+<section class="settings-card" id="formats"><h2>Formats</h2>
+{% for row in [none] + formats %}<details><summary>{{ row.name if row else 'Add custom format' }}{% if row and not row.visible %} <small class="muted">Hidden</small>{% endif %}</summary>
+<form action="{{ url_for('main.format_settings',identifier=row.id) if row else url_for('main.format_settings') }}" method="post" data-dirty>
+{{ ui.csrf() }}
+<div class="form-grid">{{ ui.field('name','Display label','text',row.name if row else '',true) }}{{ ui.field('ratio','Case width / height','decimal',row.ratio if row else 0.69) }}</div>
+<label class="check"><input type="checkbox" name="visible" {{ 'checked' if not row or row.visible }}>Show in format choices</label><button class="button secondary">Save format</button></form></details>{% endfor %}
+</section>
+<section class="settings-card" id="integrations"><h2>Metadata Providers</h2>
+<form method="post" action="{{ url_for('main.provider_order') }}">
+{{ ui.csrf() }}
+<details><summary>Provider preference order</summary>
+<p class="muted">Lower numbers are searched first in Preferred mode.</p>
+<div class="form-grid">
+{% for kind, provider_keys in orders.items() %}
+<fieldset><legend>{{ types[kind] }}</legend>
+{% for provider in provider_keys %}<label>{{ providers[provider].name }}<input name="rank_{{ kind }}_{{ provider }}" type="number" min="1" max="9" value="{{ loop.index }}" required></label>{% endfor %}
+</fieldset>
+{% endfor %}
+</div><button class="button secondary">Save provider order</button></details>
+</form>
+{% for provider, info in providers.items() %}
+<details {{ 'open' if provider in ['tvmaze','wikidata','libretro'] }}><summary>{{ info.name }} <small class="muted">{{ status[provider] }}</small></summary>
+<p>{{ info.description }}</p>
+<dl class="facts">
+<div><dt>Media types</dt><dd>{% for kind in info.types %}{{ types[kind] }}{{ ', ' if not loop.last }}{% endfor %}</dd></div>
+<div><dt>Metadata</dt><dd>{{ info.fields }}</dd></div><div><dt>Artwork</dt><dd>{{ info.artwork }}</dd></div>
+<div><dt>Authentication</dt><dd>{{ 'Optional · personal credentials' if info.credentials else 'None' }}</dd></div>
+<div><dt>Attribution</dt><dd><a href="{{ info.website }}" rel="noopener noreferrer" target="_blank">{{ info.name }}</a> · <a href="{{ info.license_url }}" rel="noopener noreferrer" target="_blank">{{ info.license }}</a></dd></div>
+</dl>
+{% if info.blocked %}
+<p class="muted">{{ info.blocked }}</p>
+{% else %}
+<form action="{{ url_for('main.provider_settings',provider=provider) }}" method="post" data-dirty>
+{{ ui.csrf() }}
+{% if info.credentials %}<div class="form-grid">{% for key in info.credentials %}<label>{{ {'client_id':'Twitch client ID','client_secret':'Twitch client secret','token':'TMDB read-access token'}[key] }}<input name="{{ key }}" type="password" autocomplete="new-password" maxlength="4096"></label>{% endfor %}</div>{% endif %}
+<label class="check"><input type="checkbox" name="enabled" {{ 'checked' if prefs[provider~'_enabled'] }}>Enable provider</label>
+<div class="actions"><button class="button" name="action" value="save">{{ 'Save credentials' if info.credentials else 'Save provider' }}</button><button class="button secondary" name="action" value="test">{{ 'Test saved connection' if info.credentials else 'Check availability' }}</button>{% if info.credentials %}<button class="button danger" name="action" value="remove">Remove credentials</button>{% endif %}</div>
+</form>
+{% set u=usage.get(provider) %}<p class="muted">{{ u.requests if u else 0 }} requests · {{ u.failures if u else 0 }} failures{% if u %} · Last response: {{ u.last_status }}{% endif %}</p>
+{% if provider == 'libretro' %}
+<p>{{ catalogue.count }} releases · {{ '%.2f MB'|format(catalogue.bytes/1048576) }} · Updated {{ catalogue.updated or 'never' }}</p>
+<form action="{{ url_for('main.libretro_catalogue') }}" method="post" class="inline-form" data-catalogue-refresh>{{ ui.csrf() }}
+<label>Platform<select name="platform">{% for name in libretro_platforms %}<option>{{ name }}</option>{% endfor %}</select></label><button class="button secondary">Download or refresh index</button><output aria-live="polite"></output>
+</form>
+{% endif %}
+{% endif %}
+</details>{% endfor %}
+</section>
+<section class="settings-card" id="storage"><h2>Storage and maintenance</h2><p class="data-path">{{ data_directory }}</p>
+<dl class="facts">{% for name in ['database','artwork','thumbnail','screenshot','temporary','assets'] %}<div><dt>{{ name|capitalize }}</dt><dd>{{ sizes[name] if name=='assets' else '%.2f MB'|format(sizes[name] / 1048576) }}</dd></div>{% endfor %}</dl>
+<form action="{{ url_for('main.maintain') }}" method="post" class="inline-form">{{ ui.csrf() }}
+<label>Maintenance action<select name="action"><option value="temp">Clear temporary caches</option><option value="orphans">Remove unreferenced titles and artwork</option><option value="thumbnails">Rebuild thumbnails</option><option value="screenshots">Delete optional screenshots</option><option value="tmdb">Clear cached TMDB metadata and artwork</option></select></label>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>Confirm action</label><button class="button secondary">Run</button></form>
+</section>
+<section class="settings-card" id="backup"><h2>Backup and restore</h2>
+<div class="actions"><form action="{{ url_for('main.backup') }}" method="post">{{ ui.csrf() }}<button class="button">Create portable backup</button></form>
+<a class="button secondary" href="{{ url_for('main.export',extension='json') }}">Export JSON</a><a class="button secondary" href="{{ url_for('main.export',extension='csv') }}">Export CSV</a></div>
+<form action="{{ url_for('main.restore_backup') }}" method="post" enctype="multipart/form-data" class="inline-form">{{ ui.csrf() }}
+<label>Shelfspace backup<input type="file" name="backup" accept=".zip" required></label>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required>Replace collection with this backup</label>
+<button class="button danger">Restore backup</button></form>
+<p class="muted">Shelfspace saves a copy of your current collection before restoring.</p>
+</section>
+</div></div>
+{% endblock %}

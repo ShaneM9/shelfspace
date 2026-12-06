@@ -1,0 +1,130 @@
+"""Run from the project root with Playwright and Edge installed."""
+
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
+import os
+import socket
+import subprocess
+import time
+from urllib.request import urlopen
+
+from playwright.sync_api import sync_playwright, expect
+
+root = Path.cwd()
+launcher = [str(root / ".venv/Scripts/python.exe"), "launcher.py", "--no-browser"]
+if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
+    launcher = [str(root / "dist/Shelfspace/Shelfspace.exe"), "--no-browser"]
+
+with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket() as busy:
+    busy.bind(("127.0.0.1", 8765))
+    busy.listen()
+    env = os.environ | {"SHELFSPACE_DATA_DIR": temporary}
+    process = subprocess.Popen(launcher, env=env)
+    try:
+        state = Path(temporary) / "running.json"
+        for _ in range(120):
+            if process.poll() is not None:
+                raise RuntimeError(f"Launcher exited with {process.returncode}")
+            if state.exists():
+                try:
+                    info = json.loads(state.read_text())
+                    url = f"http://127.0.0.1:{info['port']}"
+                    with urlopen(url + "/health", timeout=.3) as response:
+                        assert json.load(response)["instance"] == info["instance"]
+                    break
+                except (OSError, ValueError):
+                    pass
+            time.sleep(.15)
+        else:
+            raise RuntimeError("Launcher did not become ready")
+
+        assert info["port"] != 8765
+        subprocess.run(launcher, env=env, check=True, timeout=25)
+        assert json.loads(state.read_text()) == info
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(channel="msedge", headless=True)
+            page = browser.new_page(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url)
+            expect(page.locator(".blade")).to_have_count(5)
+            initial_width = page.locator(".blade").first.bounding_box()["width"]
+            page.locator(".blade").first.hover()
+            page.wait_for_timeout(350)
+            assert page.locator(".blade").first.bounding_box()["width"] > initial_width
+            page.get_by_role("heading", name="Shelfspace.").click()
+            page.locator(".topbar").get_by_role("link", name="Settings").click()
+            expect(page.get_by_role("heading", name="Settings")).to_be_visible()
+            page.get_by_role("link", name="Home").click()
+            page.locator(".hero").get_by_role("link", name="Add item").click()
+            dialog = page.locator("#app-dialog")
+            expect(dialog).to_be_visible()
+            dialog.get_by_label("Title", exact=True).fill("Night Transit")
+            dialog.get_by_label("Platform").select_option(label="Sega Dreamcast")
+            def provider_search(route):
+                from urllib.parse import parse_qs, urlsplit
+                provider = parse_qs(urlsplit(route.request.url).query).get("provider", ["preferred"])[0]
+                results = [{"id": "42", "title": "Night Transit", "type": "game", "provider": "libretro",
+                            "selection": "mock-preview", "region": "Japan"}]
+                if provider == "all":
+                    results.append({"id": "Q42", "title": "Night Transit", "type": "game",
+                                    "provider": "wikidata", "selection": "another-mock-preview"})
+                route.fulfill(json={"results": results})
+
+            page.route("**/api/metadata/search?*", provider_search)
+            dialog.get_by_role("button", name="Search for metadata").click()
+            results = page.locator("#provider-dialog")
+            expect(results.get_by_role("radio")).to_have_count(1)
+            expect(results.get_by_role("button", name="Use selected result")).to_be_disabled()
+            results.get_by_role("radio").check()
+            expect(results.get_by_role("button", name="Use selected result")).to_be_enabled()
+            results.get_by_role("combobox").select_option("all")
+            results.get_by_role("button", name="Search", exact=True).click()
+            expect(results.get_by_role("radio")).to_have_count(2)
+            expect(results.get_by_role("button", name="Use selected result")).to_be_disabled()
+            results.get_by_role("button", name="Cancel").click()
+            expect(dialog.get_by_label("Title", exact=True)).to_have_value("Night Transit")
+            dialog.get_by_role("button", name="Save manually").click()
+            expect(dialog.get_by_role("heading", name="Night Transit")).to_be_visible()
+            dialog.get_by_text("My Lists", exact=True).click()
+            dialog.get_by_label("New list").fill("Evening shelf")
+            dialog.get_by_role("button", name="Add to list").click()
+            expect(dialog.get_by_text("List membership updated.")).to_be_visible()
+            dialog.get_by_role("link", name="Move to wishlist").click()
+            dialog.get_by_role("button", name="Confirm move").click()
+            expect(dialog.get_by_role("link", name="Move to collection")).to_be_visible()
+            dialog.get_by_role("link", name="Move to collection").click()
+            dialog.get_by_label("Purchase price", exact=True).fill("12.50")
+            dialog.get_by_role("button", name="Confirm move").click()
+            expect(dialog.get_by_text("12.50")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(dialog).not_to_be_visible()
+            page.locator(".topbar").get_by_role("link", name="Search").click()
+            dialog.get_by_role("searchbox").fill("Night Transit")
+            dialog.get_by_role("link", name="Night Transit").click()
+            expect(dialog.get_by_role("heading", name="Night Transit")).to_be_visible()
+            page.keyboard.press("Escape")
+            page.get_by_role("link", name="Games").first.click()
+            expect(page.get_by_role("link", name="Night Transit")).to_be_visible()
+            page.get_by_role("link", name="Settings").click()
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Create portable backup").click()
+            assert download.value.suggested_filename.endswith(".zip")
+            backup = Path(temporary) / "download.zip"
+            download.value.save_as(backup)
+            page.locator("#backup").get_by_label("Shelfspace backup", exact=True).set_input_files(backup)
+            page.get_by_label("Replace collection with this backup").check()
+            page.get_by_role("button", name="Restore backup").click()
+            expect(page.get_by_text("Backup restored.", exact=False)).to_be_visible()
+            page.get_by_role("button", name="Exit Shelfspace").click()
+            expect(page.get_by_role("heading", name="Shelfspace is closing")).to_be_visible()
+            assert not errors, errors
+            browser.close()
+        process.wait(timeout=12)
+        assert not state.exists()
+        print("Browser and launcher smoke passed.")
+    finally:
+        if process.poll() is None:
+            process.terminate()
+            process.wait(timeout=10)

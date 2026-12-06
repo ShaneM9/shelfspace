@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<div class="modal-body" data-dialog-title="Choose artwork">
+<h1>Choose artwork</h1><p>{{ item.title.title }} · {{ provider.name }}</p>
+<form action="{{ request.path }}" method="post" data-dirty>
+{{ ui.csrf() }}
+<div class="artwork-choices">
+{% for choice in choices %}
+<label class="artwork-choice">
+<input type="radio" name="image" value="{{ choice.token }}" required>
+{% if choice.thumbnail %}<img src="{{ choice.thumbnail }}" alt="" loading="lazy">{% endif %}
+<strong>{{ choice.role|capitalize }}{% if choice.region %} · {{ choice.region }}{% endif %}</strong>
+{% if choice.width and choice.height %}<small>{{ choice.width }} × {{ choice.height }}</small>{% endif %}
+<small>{{ choice.credit or provider.name }}{% if choice.license %} · {{ choice.license }}{% endif %}</small>
+</label>
+{% else %}<p>No downloadable artwork was found for this title. You can try another provider or upload a cover.</p>{% endfor %}
+</div>
+<div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a>
+{% if choices %}<button class="button">Save selected artwork</button>{% endif %}</div>
+</form></div>
+{% endblock %}

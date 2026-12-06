@@ -1,0 +1,34 @@
+# Database schema
+
+Shelfspace uses SQLite with foreign keys, WAL mode and a five-second busy timeout. Alembic applies migrations at application startup. User data is written to the per-user data directory.
+
+| Tables | Purpose |
+| --- | --- |
+| `media_titles`, `game_details`, `movie_details`, `tv_details` | Shared title metadata and one-to-one type-specific records |
+| `collection_items`, `television_ownership` | Separately owned or desired copies, copy attributes, ratings, progress and TV ownership scope |
+| `platforms`, `formats` | Seeded and custom browse and display preferences, case ratios, provider mappings and logo references |
+| `genres`, `media_genres` | Shared genre names and title associations |
+| `people`, `media_credits`, `companies`, `media_companies` | Role and order for normalised credits, with display text stored in the type-specific detail records |
+| `external_metadata`, `metadata_overrides`, `provider_fields` | Unique provider identity, user edits, field-level source and optional cache expiry |
+| `artwork_assets`, `title_artwork` | Content-addressed WebP files, image attribution and gallery associations |
+| `custom_lists`, `custom_list_items` | Mixed-media lists, ordering, independent artwork references and membership timestamps |
+| `app_settings`, `provider_usage` | Preferences and aggregate request counts |
+
+Copy-level ratings use a five-point scale. Community ratings keep their original scale and count. Monetary inputs are stored as integer minor units plus a three-letter currency code. The application currently converts currency amounts using two decimal places.
+
+Title identifiers link to any number of edition records. Duplicate copies are allowed after a warning. Deleting an edition cascades to its membership and TV ownership records. Unreferenced titles can be cleared in **Storage and maintenance**. Deleting a list cascades to its membership records. Artwork deletion checks references from titles, copies, list covers and platform logos before removing a file.
+
+Cover and thumbnail references are independent at title and edition level, and lists may reference an existing cover directly. Gallery links provide backdrop and screenshot roles. WebP MIME type is implicit in the processed image format. Artwork paths are relative to the data directory. Role and SHA-256 digest determine an asset's identity.
+
+## Revisions
+
+- `0001` creates the collection schema and lookup indexes.
+- `0002` seeds the default platforms and formats.
+- `0003` creates normalised credit and company relationships and backfills existing detail records.
+- `0004` adds a user-entered fallback title and per-field provider retention tracking.
+
+- `0005` adds provider identity and source URLs to field provenance, external identifier data, and image attribution.
+
+Libretro platform data and conditional request validators live in a separate `libretro-catalogue.sqlite3` file. A platform refresh replaces only its index rows after parse validation. It does not write to the collection database.
+
+Use `python -m flask --app shelfspace db check` to compare models against the migrated database. Backups use SQLite's online backup operation. Restore validates against the installed schema before applying a snapshot.

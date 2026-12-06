@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<div class="modal-body" data-dialog-title="{{ 'Edit item' if item else 'Add item' }}">
+<h1>{{ 'Edit item' if item else 'Add item' }}</h1>
+<form method="post" action="{{ request.path }}" data-dirty {% if not item %}data-add-form{% endif %}>
+{{ ui.csrf() }}
+{% if not item %}
+<input type="hidden" name="status" value="{{ status }}">
+<input type="hidden" name="selection" value="{{ submitted.get('selection','') if submitted else '' }}">
+<input type="hidden" name="local_title" value="{{ submitted.get('local_title','') if submitted else '' }}">
+<div class="form-grid">
+<label>Media type<select name="kind" data-media-type>{% for key in ['game','movie','tv'] %}<option value="{{ key }}" {{ 'selected' if key==kind }}>{{ types[key] }}</option>{% endfor %}</select></label>
+{{ ui.field('title','Title','text',submitted.get('title') if submitted else '',true) }}
+<div class="field-group" data-platform-group>
+<label>Platform<select name="platform_id" {{ 'disabled' if kind!='game' }}><option value="">Unspecified</option>{% for row in platforms %}<option value="{{ row.id }}" {{ 'selected' if submitted and submitted.get('platform_id')==row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
+</div>
+<label>Format<select name="format_id"><option value="">Unspecified</option>{% for row in formats if row.visible %}<option value="{{ row.id }}" {{ 'selected' if submitted and submitted.get('format_id')==row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
+{% for field in ('edition','region','notes') %}
+{{ ui.field(field,ownership_fields[field][0],ownership_fields[field][1],submitted.get(field) if submitted else '') }}
+{% endfor %}
+{{ ui.field('release_year','Release year','number',submitted.get('release_year') if submitted else '') }}
+</div>
+{% if status == 'wishlist' %}
+<details><summary>Wishlist details</summary><div class="form-grid">
+{% for name in ['target_price_minor_units','target_currency','wishlist_priority','purchase_url'] %}
+{% set label, field_kind = ownership_fields[name] %}
+{{ ui.field(name,label,field_kind,submitted.get(name) if submitted else prefs.currency if name=='target_currency' else '') }}
+{% endfor %}
+</div></details>
+{% endif %}
+<details><summary>Title and copy options</summary>
+<label class="check"><input type="checkbox" name="confirm_duplicate" value="yes" {{ 'checked' if submitted and submitted.get('confirm_duplicate') }}> Save a duplicate copy</label>
+<label class="check"><input type="checkbox" name="separate_title" value="yes" {{ 'checked' if submitted and submitted.get('separate_title') }}> Create a separate title record</label>
+</details>
+<label class="check" data-artwork-toggle {{ 'hidden' if not submitted or not submitted.get('selection') }}><input type="checkbox" name="metadata_only" value="yes" {{ 'checked' if submitted and submitted.get('metadata_only') }}> Save metadata without artwork</label>
+<p data-selected-result role="status">{{ 'Metadata result selected.' if submitted and submitted.get('selection') }}</p>
+<div class="actions"><button type="button" class="button secondary" data-provider>Search for metadata</button><button class="button" data-add-submit>{{ 'Save with metadata' if submitted and submitted.get('selection') else 'Save manually' }}</button></div>
+{% else %}
+<p class="muted">Title metadata is shared by all copies of this title.</p>
+<div class="form-grid">
+{% for name,(label,kind_field) in common.items() %}{{ ui.field(name,label,kind_field,submitted.get(name) if submitted else metadata.get(name),name=='title') }}{% endfor %}
+</div>
+<details><summary>{{ types[kind] }} metadata</summary><div class="form-grid">
+{% for name,(label,kind_field) in detail_fields.items() %}{{ ui.field(name,label,kind_field,submitted.get(name) if submitted else metadata.get(name)) }}{% endfor %}
+</div></details>
+<label class="check"><input type="checkbox" name="detach_title" value="yes"> Use a separate title record for this copy</label>
+<h2>Ownership</h2>
+<div class="form-grid">
+{{ ui.collection_select(item,platforms,formats,kind,submitted|default(none)) }}
+{% for name,(label,kind_field) in ownership_fields.items() %}
+{% set value=item|attr(name) %}
+{{ ui.field(name,label,kind_field,submitted.get(name) if submitted else value/100 if kind_field=='money' and value is not none else (prefs.currency if name in ['purchase_currency','target_currency'] and not value else value)) }}
+{% endfor %}
+{% if kind=='game' %}{% for name,label in [('is_complete_in_box','Complete in box'),('includes_manual','Manual included')] %}
+<label>{{ label }}<select name="{{ name }}"><option value="">Unspecified</option><option value="yes" {{ 'selected' if item|attr(name) is sameas true }}>Yes</option><option value="no" {{ 'selected' if item|attr(name) is sameas false }}>No</option></select></label>
+{% endfor %}{% endif %}
+{% if kind=='tv' %}
+<label>TV ownership<select name="tv_scope"><option value="">Unspecified</option>{% for scope in ['Individual season','Multiple seasons','Complete series','Individual special','Custom selection'] %}<option {{ 'selected' if item.television and item.television.scope == scope }}>{{ scope }}</option>{% endfor %}</select></label>
+{{ ui.field('tv_selection','Season, episode or special details','text',item.television.selection if item.television else '') }}
+{% endif %}
+<label>Progress<select name="progress"><option value="">Unspecified</option>{% for option in (['Unplayed','In progress','Completed','Abandoned'] if kind=='game' else ['Unwatched','Watching','Watched']) %}<option {{ 'selected' if item.progress==option }}>{{ option }}</option>{% endfor %}</select></label>
+<label>Favourite<select name="favourite"><option value="no">No</option><option value="yes" {{ 'selected' if item.favourite }}>Yes</option></select></label>
+</div>
+<div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Save changes</button></div>
+{% endif %}
+</form>
+</div>
+{% endblock %}

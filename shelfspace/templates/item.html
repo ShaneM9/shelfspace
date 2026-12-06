@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}{{ item.title.title }} · Shelfspace{% endblock %}
+{% block content %}
+<div class="modal-body item-body" data-dialog-title="{{ item.title.title }}">
+{% if item.title.gallery %}{% for link in item.title.gallery if link.asset.role=='backdrop' %}<img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=link.asset_id) }}" alt="">{% endfor %}{% endif %}
+<div class="item-top">
+<div>
+<span class="case-cover detail-cover tone-{{ kind }} hue-{{ item.title_id % 6 }}" style="--case-ratio:{{ item.ratio }}">
+{% if item.front %}<img src="{{ url_for('main.artwork',asset_id=item.front.id) }}" alt="{{ item.title.title }} cover">{% else %}<span class="case-placeholder">{{ ui.icon(kind) }}<strong>{{ item.title.title }}</strong></span>{% endif %}
+</span></div>
+<div>
+<a class="crumb" href="{{ url_for('main.collection',status=status,kind=kind) }}">{{ 'Wishlist' if status=='wishlist' else 'Collection' }} / {{ types[kind] }}</a>
+<h1>{{ item.title.title }}</h1>
+<p class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform else none,item.format.name if item.format else none,item.edition]|reject('none')|join(' · ') }}{% if item.favourite %} · ♥ Favourite{% endif %}</p>
+{% if item.title.original_title and item.title.original_title != item.title.title %}<p class="muted">{{ item.title.original_title }}</p>{% endif %}
+{% if item.title.description %}<p class="description">{{ item.title.description }}</p>{% endif %}
+{% if item.title.genres %}<p class="muted">{{ item.title.genres|map(attribute='name')|join(' · ') }}</p>{% endif %}
+<div class="item-ratings">
+{% if item.personal_rating is not none %}<span class="stars">★ {{ item.personal_rating }} / 5 <small>Personal</small></span>{% endif %}
+{% if item.title.community_rating is not none and item.title.community_rating_scale %}<span>★ {{ (item.title.community_rating * 5 / item.title.community_rating_scale)|round(1) }} / 5 <small>Community{% if item.title.community_rating_count %} · {{ item.title.community_rating_count }} ratings{% endif %}</small></span>{% endif %}
+</div>
+{% if item.title.provider_fields %}<p class="muted">Metadata from {% for row in item.title.provider_fields|unique(attribute='provider') %}<a href="{{ row.source_url or provider_info[row.provider].website }}" rel="noopener noreferrer" target="_blank">{{ provider_info[row.provider].name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if item.front and item.front.attribution %}{% set credit = item.front.attribution %}<p class="muted">Cover: {% if credit.source %}<a href="{{ credit.source }}" rel="noopener noreferrer" target="_blank">{{ credit.credit }}</a>{% else %}{{ credit.credit }}{% endif %}{% if credit.license_url %} · <a href="{{ credit.license_url }}" rel="noopener noreferrer" target="_blank">{{ credit.license }}</a>{% elif credit.license %} · {{ credit.license }}{% endif %}</p>{% endif %}
+<div class="actions"><a class="button" href="{{ url_for('main.move_item',item_id=item.id) }}" data-modal>Move to {{ 'collection' if status=='wishlist' else 'wishlist' }}</a><a class="button secondary" href="{{ url_for('main.edit_item',item_id=item.id) }}" data-modal>Edit item</a></div>
+</div></div>
+<div class="detail-sections">
+<details open><summary>Ownership</summary><dl class="facts">
+{% for name,(label,field_kind) in ownership_fields.items() if name not in ['edition','notes','personal_rating','purchase_url'] %}
+{% set value = item|attr(name) %}{% if value is not none and value != '' %}<div><dt>{{ label }}</dt><dd>{{ '%.2f'|format(value/100) if field_kind=='money' else value }}</dd></div>{% endif %}
+{% endfor %}
+{% if item.is_complete_in_box is not none %}<div><dt>Complete in box</dt><dd>{{ 'Yes' if item.is_complete_in_box else 'No' }}</dd></div>{% endif %}
+{% if item.includes_manual is not none %}<div><dt>Manual included</dt><dd>{{ 'Yes' if item.includes_manual else 'No' }}</dd></div>{% endif %}
+{% if item.progress %}<div><dt>Progress</dt><dd>{{ item.progress }}</dd></div>{% endif %}
+{% if item.television and item.television.scope %}<div><dt>TV ownership</dt><dd>{{ item.television.scope }}{% if item.television.selection %} · {{ item.television.selection }}{% endif %}</dd></div>{% endif %}
+<div><dt>Added</dt><dd>{{ item.added_at.date() }}</dd></div>
+</dl>
+{% if item.notes %}<p class="description">{{ item.notes }}</p>{% endif %}
+{% if item.purchase_url %}<p><a href="{{ item.purchase_url }}" rel="noreferrer noopener" target="_blank">Open purchase link ↗</a></p>{% endif %}
+</details>
+<details><summary>Title information</summary><dl class="facts">
+{% for name,(label,field_kind) in detail_fields.items() if metadata.get(name) is not none and metadata.get(name) != '' %}<div><dt>{{ label }}</dt><dd>{{ metadata[name] }}</dd></div>{% endfor %}
+{% if item.title.runtime_minutes %}<div><dt>Runtime</dt><dd>{{ item.title.runtime_minutes }} minutes</dd></div>{% endif %}
+{% if item.title.original_language %}<div><dt>Language</dt><dd>{{ item.title.original_language }}</dd></div>{% endif %}
+{% if kind == 'game' and item.title.game and item.title.game.platform_releases %}
+<div><dt>Listed platforms</dt><dd>{% for release in item.title.game.platform_releases if release.platform %}{{ release.platform }}{% if release.date %} ({{ release.date }}){% endif %}{{ ', ' if not loop.last }}{% endfor %}</dd></div>
+{% endif %}
+{% for mapping in item.title.external if mapping.identifiers %}
+{% for name, value in mapping.identifiers.items() %}<div><dt>{{ name }} ID</dt><dd>{{ value }}</dd></div>{% endfor %}
+{% endfor %}
+</dl>
+{% if kind == 'tv' and item.title.tv and item.title.tv.season_info %}
+<ul>{% for season in item.title.tv.season_info %}<li>{{ season.name or ('Season ' ~ season.season_number) }}{% if season.air_date %} · {{ season.air_date }}{% endif %}{% if season.episode_count is not none %} · {{ season.episode_count }} episodes{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+</details>
+<details><summary>My Lists{% if item.memberships %} · {{ item.memberships|length }}{% endif %}</summary>
+{% for member in item.memberships %}<form method="post" action="{{ url_for('main.membership',item_id=item.id) }}" class="inline-form">
+{{ ui.csrf() }}<input type="hidden" name="list_id" value="{{ member.list_id }}"><a href="{{ url_for('main.list_view',list_id=member.list_id) }}">{{ member.custom_list.name }}</a><button class="quiet" name="action" value="remove">Remove</button></form>{% endfor %}
+<form method="post" action="{{ url_for('main.membership',item_id=item.id) }}" class="inline-form" data-dirty>{{ ui.csrf() }}
+{% if lists %}<label>Existing list<select name="list_id"><option value="">Choose a list</option>{% for row in lists %}<option value="{{ row.id }}">{{ row.name }}</option>{% endfor %}</select></label>{% endif %}
+<label>New list<input name="new_list" maxlength="200"></label><button class="button secondary">Add to list</button>
+</form></details>
+<details><summary>Change artwork</summary><form method="post" action="{{ url_for('main.item_artwork',item_id=item.id) }}" class="inline-form" enctype="multipart/form-data" data-dirty>{{ ui.csrf() }}
+<label>Upload cover<input type="file" name="image" accept="image/*" required></label><button class="button secondary">Save cover</button>
+</form>
+<div class="actions"><button type="button" class="button secondary" data-provider data-kind="{{ kind }}" data-query="{{ item.title.title }}" data-year="{{ item.title.release_year or '' }}" data-platform="{{ item.platform.name if item.platform else '' }}" data-target="{{ url_for('main.provider_artwork',item_id=item.id) }}">Find provider artwork</button>
+{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.provider_artwork',item_id=item.id,mapping=mapping.id) }}" data-modal>{{ provider_info[mapping.provider].name }} artwork</a>{% endfor %}
+</div></details>
+</div>
+{% if item.title.gallery %}<div class="gallery">{% for link in item.title.gallery if link.asset.role=='screenshot' %}<a href="{{ url_for('main.artwork',asset_id=link.asset_id) }}"><img src="{{ url_for('main.artwork',asset_id=link.asset_id) }}" alt="Screenshot {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+<div class="actions">
+<a class="button secondary" href="{{ url_for('main.download_item',item_id=item.id) }}">Download data</a>
+{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.item_metadata',item_id=item.id,mapping=mapping.id) }}" data-modal>Refresh {{ provider_info[mapping.provider].name }}</a>{% endfor %}
+<button type="button" class="button secondary" data-provider data-kind="{{ kind }}" data-query="{{ item.title.title }}" data-year="{{ item.title.release_year or '' }}" data-platform="{{ item.platform.name if item.platform else '' }}" data-target="{{ url_for('main.item_metadata',item_id=item.id) }}">Search for metadata</button>
+<form method="post" action="{{ url_for('main.delete_item',item_id=item.id) }}" {% if prefs.confirm %}data-confirm="Delete this item from Shelfspace?"{% endif %}>{{ ui.csrf() }}<button class="button danger">Delete item</button></form>
+</div>
+</div>
+{% endblock %}

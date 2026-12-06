@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<div class="modal-body" data-dialog-title="Move item">
+<h1>Move to {{ 'collection' if target=='owned' else 'wishlist' }}</h1><p>{{ item.title.title }}</p>
+<form method="post" action="{{ request.path }}" data-dirty>
+{{ ui.csrf() }}
+{% if target=='owned' %}<div class="form-grid">
+{{ ui.collection_select(item,platforms,formats,kind) }}
+{% for name in ['edition','condition','purchase_date','purchase_price_minor_units','purchase_currency'] %}
+{% set label, field_kind=ownership_fields[name] %}
+{{ ui.field(name,label,field_kind,(item.purchase_price_minor_units/100 if item.purchase_price_minor_units is not none else '') if field_kind=='money' else (item.purchase_currency or prefs.currency) if name=='purchase_currency' else item|attr(name)) }}
+{% endfor %}
+</div>{% endif %}
+<div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Confirm move</button></div>
+</form>
+</div>
+{% endblock %}

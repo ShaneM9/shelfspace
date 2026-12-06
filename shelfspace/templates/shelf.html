@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% set heading = custom_list.name if custom_list else 'Movies & TV' if kind == 'screen' else types[kind] %}
+{% block title %}{{ heading }} · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a>
+  {% if status == 'wishlist' %}<a class="crumb" href="{{ url_for('main.wishlist') }}"> / Wishlist</a>{% endif %}
+  {% if custom_list %}<a class="crumb" href="{{ url_for('main.lists') }}"> / My Lists</a>{% endif %}
+  <h1>{{ heading }}</h1>{% if custom_list and custom_list.description %}<p>{{ custom_list.description }}</p>{% endif %}</div>
+  {% if custom_list %}<a class="button secondary" href="{{ url_for('main.list_edit',list_id=custom_list.id) }}" data-modal>Edit list</a>
+  {% else %}<a class="button" href="{{ url_for('main.add_item',kind='movie' if kind=='screen' else kind,status=status) }}" data-modal>＋ Add item</a>{% endif %}
+</div>
+{% if kind in ['screen','movie','tv'] %}
+<nav class="segmented" aria-label="Media type">{% for key in ['screen','movie','tv'] %}<a href="{{ url_for('main.collection',kind=key,status=status) }}" {{ 'aria-current=page' if key == kind }}>{{ types[key] }}</a>{% endfor %}</nav>
+{% endif %}
+<form method="get" class="toolbar">
+  <label class="toolbar-search">Search collection<input type="search" name="q" placeholder="Search titles" value="{{ search }}"></label>
+  <label>Sort<select name="sort">{% if custom_list %}<option value="custom">List order</option>{% endif %}{% for key,label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}</select></label>
+  <details class="toolbar-details"><summary>Filters</summary><div>
+    {% if kind == 'game' %}<label>Platform<select name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.id }}" {{ 'selected' if request.args.get('platform') == platform.id|string }}>{{ platform.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Format<select name="format"><option value="">All formats</option>{% for row in formats %}<option value="{{ row.id }}" {{ 'selected' if request.args.get('format') == row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
+    <label>Genre<select name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.id }}" {{ 'selected' if request.args.get('genre') == genre.id|string }}>{{ genre.name }}</option>{% endfor %}</select></label>
+    <label>Release year<input name="year" type="number" value="{{ request.args.get('year','') }}"></label>
+    <label class="check"><input type="checkbox" name="favourite" value="yes" {{ 'checked' if request.args.get('favourite') }}>Favourites only</label>
+  </div></details>
+  <details class="toolbar-details"><summary>View options</summary><div>
+    <label>Layout<select name="view"><option value="shelf">Shelf</option><option value="grid" {{ 'selected' if view=='grid' }}>Compact grid</option></select></label>
+    <label>Cover size<select name="size">{% for key in ['small','medium','large'] %}<option value="{{ key }}" {{ 'selected' if key==size }}>{{ key|capitalize }}</option>{% endfor %}</select></label>
+    {% if kind in ['screen','movie','tv'] %}<label>Group by<select name="group"><option value="">None</option><option value="format" {{ 'selected' if grouped_format }}>Format</option></select></label>{% endif %}
+  </div></details>
+  <button class="button secondary">Apply</button>
+  <a class="quiet" href="{{ url_for('main.home') }}">Home</a>
+  {% if request.query_string %}<a class="quiet" href="{{ request.path }}">Reset</a>{% endif %}
+</form>
+<div class="shelves view-{{ 'grid' if view=='grid' else 'shelf' }} size-{{ size if size in ['small','medium','large'] else 'medium' }} {{ 'no-edges' if not prefs.shelf_edges }}">
+{% for group, items in grouped.items() %}
+  {% if grouped_platform or grouped_format %}
+  <details class="platform-section" open {% if grouped_platform and group and group.accent %}style="--platform-accent:{{ group.accent }}"{% endif %} data-platform="{{ group.id if group else 'none' }}" data-scope="{{ status }}-{{ kind }}">
+    <summary>{% if grouped_platform and group and group.logo_id %}<img src="{{ url_for('main.artwork',asset_id=group.logo_id) }}" alt="">{% else %}{{ ui.icon('game' if grouped_platform else 'movie') }}{% endif %}<span>{{ group.name if group else 'Unspecified' }}</span></summary>
+  {% endif %}
+  {% if items %}<div class="shelf-row">{% for record in items %}{{ ui.case(record,custom_list is not none and prefs.list_ownership) }}{% endfor %}</div>
+  {% else %}<p class="muted platform-empty">No items on this shelf yet.</p>{% endif %}
+  {% if grouped_platform or grouped_format %}</details>{% endif %}
+{% else %}
+  <div class="empty"><span>{{ ui.icon(kind or 'lists') }}</span><h2>{{ 'No matching items' if request.query_string else 'This shelf is empty' }}</h2>
+    {% if custom_list %}<p>Open any item to add it to this list.</p>{% elif not request.query_string %}<p>Add a title to start filling this shelf.</p><a class="button" href="{{ url_for('main.add_item',kind='movie' if kind=='screen' else kind,status=status) }}" data-modal>Add item</a>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% if previous_url or next_url %}<nav class="pagination" aria-label="Collection pages">{% if previous_url %}<a class="button secondary" href="{{ previous_url }}">← Previous</a>{% endif %}<span>Page {{ page }}</span>{% if next_url %}<a class="button secondary" href="{{ next_url }}">Next →</a>{% endif %}</nav>{% endif %}
+{% if custom_list %}<div class="actions">
+<form method="post" action="{{ url_for('main.list_action',list_id=custom_list.id,action='duplicate') }}">{{ ui.csrf() }}<button class="button secondary">Duplicate list</button></form>
+<form method="post" action="{{ url_for('main.list_action',list_id=custom_list.id,action='delete') }}" {% if prefs.confirm %}data-confirm="Delete this list? Its items will stay in your collection."{% endif %}>{{ ui.csrf() }}<button class="button danger">Delete list</button></form>
+</div>{% endif %}
+{% endblock %}

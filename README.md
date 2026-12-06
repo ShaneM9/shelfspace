@@ -1,2 +1,62 @@
-# shelfspace
-📺 An app for us physical media collectors to track what on earth it is we own, and on what system... 
+# 📺 Shelfspace
+
+**Your collection. Your universe.** · **0.2.0-beta.1**
+
+Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
+
+## 🚀 Get started on Windows
+
+**From a Windows release ZIP:** Extract the whole archive and open `Shelfspace.exe`. Keep the accompanying files in the same folder. Python is only needed when running from source.
+
+**From source:** Install Python 3.11 or newer, open PowerShell in the repository and run:
+
+```powershell
+.\setup.ps1
+wscript.exe .\launch.vbs
+```
+
+For a desktop shortcut, run `.\create-shortcut.ps1`. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop the local server.
+
+## 🎮 Add your first title
+
+1. Choose **Add item**, pick Games, Movies or TV, and enter a title. Choose **Save manually** for offline entry, or **Search for metadata** and select a match.
+2. Add the platform, format or edition you own. You can keep multiple copies of the same title.
+3. Open the item to upload or choose a cover, add notes, or place it in a list. From **Wishlist**, use **Move to collection** after you buy an item.
+
+Press `/` to search your collection. Use **Settings** to adjust your shelves, manage providers and back up your data.
+
+## 🔎 Metadata and cover art
+
+TVmaze searches television and Wikidata searches games, films and TV without an account. For retro games, open **Settings → Metadata Providers → Libretro** and download the index for a supported platform. Installed indexes can be searched offline. IGDB and TMDB are optional and use your own credentials. You can choose artwork separately from metadata. [Provider setup, permissions and attribution](API_SETUP.md)
+
+## 💾 Data and backups
+
+On Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Provider credentials are stored in the operating system credential store.
+
+Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema `0004` and `0005`. Libretro indexes can be downloaded again separately.
+
+## 🧪 Beta status and roadmap
+
+This beta's automated tests and Edge smoke tests cover the core collection and provider workflows on Windows. [Development status and known limits](DEVELOPMENT_STATUS.md)
+
+- **Release support:** Verify on a separate Windows 10 machine and evaluate a signed installer.
+- **Backups:** Extend restore compatibility beyond the two supported schema revisions.
+- **Retro catalogues:** Expand tested Libretro platform coverage and add artwork only when the applicable permissions are established. LaunchBox remains disabled pending permission for third-party catalogue use.
+- **Metadata:** Improve matching for sparsely classified Wikidata titles and expand testing of licensed Commons artwork.
+- **Ownership:** Support currency-specific decimal places for purchase and wishlist prices.
+
+## 🛠️ Development and packaging
+
+```powershell
+.\setup.ps1 -Dev
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
+```
+
+The Windows build is in `dist\Shelfspace`. Run `.\create-shortcut.ps1 -Packaged` to create a shortcut to it. For source development on another platform, create a virtual environment, install `requirements-dev.txt` and run `python launcher.py`. Pass `--no-browser` to start without opening the browser.
+
+To try the demo collection, run `python -m flask --app shelfspace demo` in the virtual environment. Use `python -m flask --app shelfspace demo --remove` to remove the demo entries. For the optional Windows browser smoke test, install Playwright in the virtual environment and run `python tests/browser_smoke.py` with Edge installed. Set `SHELFSPACE_SMOKE_PACKAGED=1` to test the packaged build.
+
+## 📄 License and acknowledgements
+
+Shelfspace's source code is available under the [MIT License](LICENSE). Provider data, artwork and trademarks retain their own terms. See the [third-party acknowledgements](THIRD_PARTY.md) and the [database schema](DATABASE_SCHEMA.md).

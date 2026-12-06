@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<div class="modal-body" data-dialog-title="Review metadata">
+<h1>Review metadata</h1><p>Choose which fields to update for {{ item.title.title }} from {{ provider.name }}.</p>
+<form action="{{ request.path }}" method="post" data-dirty>
+{{ ui.csrf() }}<input type="hidden" name="preview" value="{{ preview }}">
+<div class="comparison">
+{% for key,label,current,proposed_value,overridden in proposed %}
+<label class="comparison-row"><input type="checkbox" name="field" value="{{ key }}" {{ 'checked' if not overridden and proposed_value is not none and proposed_value != '' }}>
+<span><strong>{{ label }}</strong>{% if overridden %} <small>Manually edited</small>{% endif %}<span class="compare-values"><span>{{ current if current is not none else 'Empty' }}</span><span>{{ proposed_value if proposed_value is not none else 'Empty' }}</span></span></span></label>
+{% else %}<p>The provider returned no changed fields.</p>{% endfor %}
+</div>
+{% if has_artwork %}<label class="check"><input type="checkbox" name="artwork" value="yes" {{ 'checked' if not item.title.external }}> Download title artwork</label>{% endif %}
+<div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Apply selected fields</button></div>
+</form>
+</div>
+{% endblock %}
