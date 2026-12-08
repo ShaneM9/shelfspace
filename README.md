@@ -6,7 +6,7 @@ Catalogue the games, movies and TV you own or want. Keep multiple editions of a 
 
 ## 🚀 Get started on Windows
 
-**From a Windows release ZIP:** Extract the whole archive and open `Shelfspace.exe`. Keep the accompanying files in the same folder. Python is only needed when running from source.
+**From a Windows release:** Open the standalone `Shelfspace.exe`. You can copy it to your desktop and launch it there. If you downloaded a ZIP, extract the executable first. Python is only needed when running from source.
 
 **From source:** Install Python 3.11 or newer, open PowerShell in the repository and run:
 
@@ -53,7 +53,7 @@ This beta's automated tests and Edge smoke tests cover the core collection and p
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
 ```
 
-The Windows build is in `dist\Shelfspace`. Run `.\create-shortcut.ps1 -Packaged` to create a shortcut to it. For source development on another platform, create a virtual environment, install `requirements-dev.txt` and run `python launcher.py`. Pass `--no-browser` to start without opening the browser.
+The standalone Windows executable is `dist\Shelfspace.exe`. Run `.\create-shortcut.ps1 -Packaged` to create a shortcut to it. For source development on another platform, create a virtual environment, install `requirements-dev.txt` and run `python launcher.py`. Pass `--no-browser` to start without opening the browser.
 
 To try the demo collection, run `python -m flask --app shelfspace demo` in the virtual environment. Use `python -m flask --app shelfspace demo --remove` to remove the demo entries. For the optional Windows browser smoke test, install Playwright in the virtual environment and run `python tests/browser_smoke.py` with Edge installed. Set `SHELFSPACE_SMOKE_PACKAGED=1` to test the packaged build.
 

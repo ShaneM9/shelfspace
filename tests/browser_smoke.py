@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
 import os
+import shutil
 import socket
 import subprocess
 import time
@@ -13,14 +14,17 @@ from playwright.sync_api import sync_playwright, expect
 
 root = Path.cwd()
 launcher = [str(root / ".venv/Scripts/python.exe"), "launcher.py", "--no-browser"]
-if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
-    launcher = [str(root / "dist/Shelfspace/Shelfspace.exe"), "--no-browser"]
-
 with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket() as busy:
     busy.bind(("127.0.0.1", 8765))
     busy.listen()
+    launch_directory = root
+    if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
+        launch_directory = Path(temporary) / "desktop copy"
+        launch_directory.mkdir()
+        executable = shutil.copy2(root / "dist/Shelfspace.exe", launch_directory)
+        launcher = [str(executable), "--no-browser"]
     env = os.environ | {"SHELFSPACE_DATA_DIR": temporary}
-    process = subprocess.Popen(launcher, env=env)
+    process = subprocess.Popen(launcher, env=env, cwd=launch_directory)
     try:
         state = Path(temporary) / "running.json"
         for _ in range(120):
@@ -40,7 +44,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             raise RuntimeError("Launcher did not become ready")
 
         assert info["port"] != 8765
-        subprocess.run(launcher, env=env, check=True, timeout=25)
+        subprocess.run(launcher, env=env, cwd=launch_directory, check=True, timeout=30)
         assert json.loads(state.read_text()) == info
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="msedge", headless=True)

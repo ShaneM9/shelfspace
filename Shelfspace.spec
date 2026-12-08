@@ -46,6 +46,5 @@ a = Analysis(
     hiddenimports=collect_submodules("keyring.backends") + ["sqlalchemy.dialects.sqlite"],
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="Shelfspace",
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="Shelfspace",
           console=False, icon="shelfspace/static/logo.ico", version=windows_version)
-coll = COLLECT(exe, a.binaries, a.datas, name="Shelfspace")

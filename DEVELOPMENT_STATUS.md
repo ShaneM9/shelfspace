@@ -22,7 +22,7 @@ The local-first collection, launcher, virtual shelves, artwork storage, wishlist
 - TVmaze and Libretro licensed data exports carry their provider license, source, and modification notice. Individually licensed Commons artwork carries source, creator and license per asset. Backups are for local portability. The Libretro index is downloaded separately after restore if needed.
 - Libretro uses a user-initiated platform catalogue refresh. It has no periodic background refresh. The index includes only fields available in the selected source DAT. Its platform list is intentionally narrower than Shelfspace's full list of platforms.
 - Wikidata resolves direct instances and immediate subclasses with bounded queries. A search can miss sparsely classified titles, and Commons images require a supported license with available attribution.
-- The app build remains a standalone Windows folder. Live authenticated requests require personal credentials. Installer signing and testing on other Windows machines remain outstanding.
+- The Windows build produces a single executable that can be copied to another folder. Live authenticated requests require personal credentials. Installer signing and testing on other Windows machines remain outstanding.
 
 ## Verification
 
