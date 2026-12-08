@@ -67,7 +67,14 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.locator(".topbar").get_by_role("link", name="Settings").click()
             settings_heading = page.locator(".settings-heading")
             expect(settings_heading.get_by_role("heading", name="Settings")).to_be_visible()
+            page.set_viewport_size({"width": 1920, "height": 900})
+            header_box = settings_heading.bounding_box()
+            assert header_box["x"] == 0
+            assert header_box["width"] == page.evaluate("document.documentElement.clientWidth")
+            assert settings_heading.locator("h1").bounding_box()["x"] == page.locator(".settings-layout").bounding_box()["x"]
             page.get_by_role("link", name="Metadata Providers").click()
+            preference_order = page.locator('[data-provider-panel="preference-order"] > summary')
+            expect(preference_order).to_have_css("color", "rgb(196, 181, 253)")
             expect(page.locator("[data-provider-panel][open]")).to_have_count(0)
             assert settings_heading.bounding_box()["y"] == 0
             assert page.locator("#integrations").bounding_box()["y"] >= settings_heading.bounding_box()["height"]
