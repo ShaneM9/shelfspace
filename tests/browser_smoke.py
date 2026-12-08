@@ -65,8 +65,29 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             assert page.locator(".blade").first.bounding_box()["width"] > initial_width
             page.get_by_role("heading", name="Shelfspace.").click()
             page.locator(".topbar").get_by_role("link", name="Settings").click()
-            expect(page.get_by_role("heading", name="Settings")).to_be_visible()
-            page.get_by_role("link", name="Home").click()
+            settings_heading = page.locator(".settings-heading")
+            expect(settings_heading.get_by_role("heading", name="Settings")).to_be_visible()
+            page.get_by_role("link", name="Metadata Providers").click()
+            expect(page.locator("[data-provider-panel][open]")).to_have_count(0)
+            assert settings_heading.bounding_box()["y"] == 0
+            assert page.locator("#integrations").bounding_box()["y"] >= settings_heading.bounding_box()["height"]
+
+            tvmaze = page.locator('[data-provider-panel="tvmaze"]')
+            wikidata = page.locator('[data-provider-panel="wikidata"]')
+            tvmaze.locator("summary").click()
+            wikidata.locator("summary").click()
+            wikidata.locator("summary").click()
+            tvmaze.get_by_role("button", name="Save provider").click()
+            expect(tvmaze).to_have_attribute("open", "")
+            expect(page.locator("[data-provider-panel][open]")).to_have_count(1)
+            notification = page.get_by_role("status", name="", exact=True).filter(has_text="Provider settings saved.")
+            expect(notification).to_be_in_viewport()
+            page.get_by_role("link", name="Backup and restore").click()
+            expect(notification).to_be_in_viewport()
+            assert settings_heading.bounding_box()["y"] == 0
+            page.get_by_role("button", name="Dismiss notification").click()
+            expect(notification).to_have_count(0)
+            settings_heading.get_by_role("link", name="Home").click()
             page.locator(".hero").get_by_role("link", name="Add item").click()
             dialog = page.locator("#app-dialog")
             expect(dialog).to_be_visible()

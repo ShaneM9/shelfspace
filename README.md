@@ -6,16 +6,24 @@ Catalogue the games, movies and TV you own or want. Keep multiple editions of a 
 
 ## 🚀 Get started on Windows
 
-**From a Windows release:** Open the standalone `Shelfspace.exe`. You can copy it to your desktop and launch it there. If you downloaded a ZIP, extract the executable first. Python is only needed when running from source.
-
-**From source:** Install Python 3.11 or newer, open PowerShell in the repository and run:
+Build `Shelfspace.exe` locally on Windows with Python 3.11 or newer available as `python`. Open PowerShell in the Shelfspace folder, where `Shelfspace.spec` is located, and paste this block.
 
 ```powershell
-.\setup.ps1
-wscript.exe .\launch.vbs
+python -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
+& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw 'Could not install the build dependencies.' }
+& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
+if ($LASTEXITCODE -ne 0) { throw 'Shelfspace build failed.' }
 ```
 
-For a desktop shortcut, run `.\create-shortcut.ps1`. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop the local server.
+When the build finishes, launch it from the same folder with:
+
+```powershell
+Start-Process -FilePath .\dist\Shelfspace.exe
+```
+
+The executable is a single file you can copy to your desktop. You can also run `.\create-shortcut.ps1 -Packaged` to create a desktop shortcut. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop it.
 
 ## 🎮 Add your first title
 
@@ -45,15 +53,14 @@ This beta's automated tests and Edge smoke tests cover the core collection and p
 - **Metadata:** Improve matching for sparsely classified Wikidata titles and expand testing of licensed Commons artwork.
 - **Ownership:** Support currency-specific decimal places for purchase and wishlist prices.
 
-## 🛠️ Development and packaging
+## 🛠️ Development and testing
 
 ```powershell
 .\setup.ps1 -Dev
 .\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
 ```
 
-The standalone Windows executable is `dist\Shelfspace.exe`. Run `.\create-shortcut.ps1 -Packaged` to create a shortcut to it. For source development on another platform, create a virtual environment, install `requirements-dev.txt` and run `python launcher.py`. Pass `--no-browser` to start without opening the browser.
+To launch directly from source on Windows, run `wscript.exe .\launch.vbs` after setup. For source development on another platform, create a virtual environment, install `requirements-dev.txt` and run `python launcher.py`. Pass `--no-browser` to start without opening the browser.
 
 To try the demo collection, run `python -m flask --app shelfspace demo` in the virtual environment. Use `python -m flask --app shelfspace demo --remove` to remove the demo entries. For the optional Windows browser smoke test, install Playwright in the virtual environment and run `python tests/browser_smoke.py` with Edge installed. Set `SHELFSPACE_SMOKE_PACKAGED=1` to test the packaged build.
 

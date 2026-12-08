@@ -1,8 +1,22 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui with context %}
 {% block title %}Settings · Shelfspace{% endblock %}
+{% block notices %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<aside class="settings-notices" aria-label="Settings notifications">
+{% for category, message in messages %}
+<div class="notice {{ category }}">
+  <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+  <button type="button" class="quiet" data-dismiss-settings-notice aria-label="Dismiss notification">&times;</button>
+</div>
+{% endfor %}
+</aside>
+{% endif %}
+{% endwith %}
+{% endblock %}
 {% block content %}
-<div class="page-heading"><div><a href="{{ url_for('main.home') }}" class="crumb">← Home</a><h1>Settings</h1></div></div>
+<div class="page-heading settings-heading"><div><a href="{{ url_for('main.home') }}" class="crumb">← Home</a><h1>Settings</h1></div></div>
 <div class="settings-layout">
 <nav class="settings-nav" aria-label="Settings sections">
 <a href="#preferences">General and appearance</a><a href="#platforms">Platforms</a><a href="#formats">Formats</a><a href="#integrations">Metadata Providers</a><a href="#storage">Storage and maintenance</a><a href="#backup">Backup and restore</a><a href="{{ url_for('main.about') }}">About and credits</a>
@@ -53,7 +67,7 @@
 <section class="settings-card" id="integrations"><h2>Metadata Providers</h2>
 <form method="post" action="{{ url_for('main.provider_order') }}">
 {{ ui.csrf() }}
-<details><summary>Provider preference order</summary>
+<details data-provider-panel="preference-order"><summary>Provider preference order</summary>
 <p class="muted">Lower numbers are searched first in Preferred mode.</p>
 <div class="form-grid">
 {% for kind, provider_keys in orders.items() %}
@@ -64,7 +78,7 @@
 </div><button class="button secondary">Save provider order</button></details>
 </form>
 {% for provider, info in providers.items() %}
-<details {{ 'open' if provider in ['tvmaze','wikidata','libretro'] }}><summary>{{ info.name }} <small class="muted">{{ status[provider] }}</small></summary>
+<details data-provider-panel="{{ provider }}"><summary>{{ info.name }} <small class="muted">{{ status[provider] }}</small></summary>
 <p>{{ info.description }}</p>
 <dl class="facts">
 <div><dt>Media types</dt><dd>{% for kind in info.types %}{{ types[kind] }}{{ ', ' if not loop.last }}{% endfor %}</dd></div>

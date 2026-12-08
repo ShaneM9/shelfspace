@@ -58,8 +58,24 @@ function enhanceNumberFields(scope) {
   }
 }
 
+function initializeProviderPanels(scope) {
+  for (const panel of scope.querySelectorAll("[data-provider-panel]")) {
+    const key = "shelfspace:provider-panel:" + panel.dataset.providerPanel;
+    try {
+      panel.open = localStorage.getItem(key) === "open";
+      panel.addEventListener("toggle", () => {
+        if (panel.open) localStorage.setItem(key, "open");
+        else localStorage.removeItem(key);
+      });
+    } catch {
+      // The panels still work when browser storage is disabled.
+    }
+  }
+}
+
 function initialize(scope) {
   enhanceNumberFields(scope);
+  initializeProviderPanels(scope);
   const media = scope.querySelector("[data-media-type]");
   if (media) {
     const group = media.form.querySelector("[data-platform-group]");
@@ -298,6 +314,18 @@ providerChoose.addEventListener("click", () => {
 });
 
 document.addEventListener("click", event => {
+  const dismiss = event.target.closest("[data-dismiss-settings-notice]");
+  if (dismiss) {
+    const notices = dismiss.closest(".settings-notices");
+    dismiss.closest(".notice").remove();
+    const next = notices.querySelector("button");
+    if (next) next.focus();
+    else {
+      notices.remove();
+      document.querySelector(".settings-heading a")?.focus({ preventScroll: true });
+    }
+    return;
+  }
   const close = event.target.closest("[data-close]");
   if (close) {
     const surface = close.closest("dialog");

@@ -19,9 +19,11 @@
   </nav>
 </header>
 <main id="page-content">
+  {% block notices %}
   {% with messages = get_flashed_messages(with_categories=true) %}
   {% for category, message in messages %}<p class="notice {{ category }}" role="status">{{ message }}</p>{% endfor %}
   {% endwith %}
+  {% endblock %}
   {% block content %}{% endblock %}
 </main>
 <footer class="footer">
