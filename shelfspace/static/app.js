@@ -26,7 +26,40 @@ function confirmDiscard(scope) {
   return !scope.querySelector("form[data-changed]") || window.confirm("Discard unsaved changes?");
 }
 
+function enhanceNumberFields(scope) {
+  for (const input of scope.querySelectorAll('label > input[type="number"]')) {
+    const label = input.parentElement;
+    if (label.parentElement.matches(".number-field") || input.step === "any") continue;
+
+    const name = label.textContent.trim();
+    const field = node("div", "number-field");
+    const controls = node("div", "number-steps");
+    label.before(field);
+    field.append(label, controls);
+
+    for (const [direction, action] of [["down", "Decrease"], ["up", "Increase"]]) {
+      const button = node("button");
+      button.type = "button";
+      button.dataset.step = direction;
+      button.setAttribute("aria-label", action + " " + name);
+      button.disabled = input.matches(":disabled") || input.readOnly;
+      button.addEventListener("click", () => {
+        if (input.matches(":disabled") || input.readOnly) return;
+        const previous = input.value;
+        if (direction === "up") input.stepUp();
+        else input.stepDown();
+        if (input.value !== previous) {
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      });
+      controls.append(button);
+    }
+  }
+}
+
 function initialize(scope) {
+  enhanceNumberFields(scope);
   const media = scope.querySelector("[data-media-type]");
   if (media) {
     const group = media.form.querySelector("[data-platform-group]");

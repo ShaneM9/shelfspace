@@ -71,7 +71,24 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             dialog = page.locator("#app-dialog")
             expect(dialog).to_be_visible()
             dialog.get_by_label("Title", exact=True).fill("Night Transit")
-            dialog.get_by_label("Platform").select_option(label="Sega Dreamcast")
+            platform = dialog.get_by_label("Platform")
+            platform.select_option(label="Sega Dreamcast")
+            platform.hover()
+            expect(platform).to_have_css("appearance", "none")
+            expect(platform).to_have_css("cursor", "pointer")
+            year = dialog.get_by_role("spinbutton", name="Release year")
+            year.fill("2004")
+            increase_year = dialog.get_by_role("button", name="Increase Release year")
+            input_box = year.bounding_box()
+            button_box = increase_year.bounding_box()
+            assert input_box["y"] < button_box["y"]
+            assert button_box["y"] + button_box["height"] < input_box["y"] + input_box["height"]
+            increase_year.click()
+            expect(year).to_have_value("2005")
+            dialog.get_by_role("button", name="Decrease Release year").click()
+            expect(year).to_have_value("2004")
+            year.press("ArrowUp")
+            expect(year).to_have_value("2005")
             def provider_search(route):
                 from urllib.parse import parse_qs, urlsplit
                 provider = parse_qs(urlsplit(route.request.url).query).get("provider", ["preferred"])[0]
@@ -106,6 +123,9 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             expect(dialog.get_by_role("link", name="Move to collection")).to_be_visible()
             dialog.get_by_role("link", name="Move to collection").click()
             dialog.get_by_label("Purchase price", exact=True).fill("12.50")
+            dialog.get_by_role("button", name="Increase Purchase price").click()
+            expect(dialog.get_by_role("spinbutton", name="Purchase price", exact=True)).to_have_value("12.51")
+            dialog.get_by_role("button", name="Decrease Purchase price").click()
             dialog.get_by_role("button", name="Confirm move").click()
             expect(dialog.get_by_text("12.50")).to_be_visible()
             page.keyboard.press("Escape")
@@ -123,7 +143,12 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             assert download.value.suggested_filename.endswith(".zip")
             backup = Path(temporary) / "download.zip"
             download.value.save_as(backup)
-            page.locator("#backup").get_by_label("Shelfspace backup", exact=True).set_input_files(backup)
+            picker = page.locator("#backup").get_by_label("Shelfspace backup", exact=True)
+            picker.hover()
+            picker_background = picker.evaluate(
+                'input => getComputedStyle(input, "::file-selector-button").backgroundColor')
+            assert picker_background != "rgb(239, 239, 239)"
+            picker.set_input_files(backup)
             page.get_by_label("Replace collection with this backup").check()
             page.get_by_role("button", name="Restore backup").click()
             expect(page.get_by_text("Backup restored.", exact=False)).to_be_visible()
