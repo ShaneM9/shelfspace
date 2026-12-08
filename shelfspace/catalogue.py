@@ -108,7 +108,7 @@ CREDIT_FIELDS = {
 }
 
 
-def sync_credits(title, field, value):
+def sync_credits(title, field, value, matched_records):
     group, entity, association, relation, role = CREDIT_FIELDS[field]
     links = getattr(title, group)
     existing = {getattr(link, relation).name.casefold(): link for link in links if link.role == role}
@@ -124,9 +124,11 @@ def sync_credits(title, field, value):
         if key in existing:
             existing[key].position = position
             continue
-        record = db.session.scalar(select(entity).where(entity.name == name))
-        if record is None:
-            record = entity(name=name)
+        record_key = (entity, key)
+        if record_key not in matched_records:
+            record = db.session.scalar(select(entity).where(entity.name == name))
+            matched_records[record_key] = record if record is not None else entity(name=name)
+        record = matched_records[record_key]
         links.append(association(role=role, position=position, **{relation: record}))
 
 
@@ -147,9 +149,11 @@ def apply_metadata(title, data, manual=False):
         setattr(title, title.media_type, model())
     detail = getattr(title, title.media_type)
     change_fields(detail, data, fields)
-    for field in (fields.keys() & CREDIT_FIELDS.keys() & data.keys()):
-        if before[field] != getattr(detail, field):
-            sync_credits(title, field, getattr(detail, field))
+    # A new title's credits may still be pending when the next role is processed.
+    matched_records = {}
+    for field in fields:
+        if field in CREDIT_FIELDS and field in data and before[field] != getattr(detail, field):
+            sync_credits(title, field, getattr(detail, field), matched_records)
     for field in ("platform_releases", "links", "season_info"):
         if hasattr(detail, field) and field in data and not manual:
             setattr(detail, field, data[field])

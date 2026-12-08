@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import errno
 import json
 import os
 import shutil
@@ -15,8 +16,13 @@ from playwright.sync_api import sync_playwright, expect
 root = Path.cwd()
 launcher = [str(root / ".venv/Scripts/python.exe"), "launcher.py", "--no-browser"]
 with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket() as busy:
-    busy.bind(("127.0.0.1", 8765))
-    busy.listen()
+    try:
+        busy.bind(("127.0.0.1", 8765))
+    except OSError as exc:
+        if exc.errno != errno.EADDRINUSE and getattr(exc, "winerror", None) not in (10013, 10048):
+            raise
+    else:
+        busy.listen()
     launch_directory = root
     if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
         launch_directory = Path(temporary) / "desktop copy"
@@ -130,5 +136,8 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
         print("Browser and launcher smoke passed.")
     finally:
         if process.poll() is None:
-            process.terminate()
+            if os.name == "nt" and os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
+                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
+            else:
+                process.terminate()
             process.wait(timeout=10)

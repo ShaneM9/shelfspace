@@ -1,6 +1,7 @@
 import json
 import os
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -65,34 +66,40 @@ def main():
         state.unlink(missing_ok=True)
         instance = secrets.token_urlsafe(18)
         app = create_app({"INSTANCE": instance})
-        try:
-            server = create_server(app, host="127.0.0.1", port=8765, threads=6,
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            if os.name == "nt":
+                listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            try:
+                listener.bind(("127.0.0.1", 8765))
+            except OSError:
+                listener.bind(("127.0.0.1", 0))
+            server = create_server(app, sockets=[listener], threads=6,
                                    max_request_body_size=1024 ** 3, expose_tracebacks=False)
-        except OSError:
-            server = create_server(app, host="127.0.0.1", port=0, threads=6,
-                                   max_request_body_size=1024 ** 3, expose_tracebacks=False)
+            run_server(app, server, state, instance, browser)
 
-        closing = threading.Lock()
 
-        def shutdown():
-            if not closing.acquire(blocking=False):
-                return
+def run_server(app, server, state, instance, browser):
+    closing = threading.Lock()
 
-            def drain():
-                time.sleep(.35)
-                server.task_dispatcher.shutdown()
-                server.close()
-            threading.Thread(target=drain, daemon=False).start()
+    def shutdown():
+        if not closing.acquire(blocking=False):
+            return
 
-        app.config["SHUTDOWN"] = shutdown
-        state.write_text(json.dumps({"port": int(server.effective_port), "instance": instance}))
-        if browser:
-            threading.Thread(target=open_when_ready, args=(state, True), daemon=True).start()
-        try:
-            server.run()
-        finally:
-            state.unlink(missing_ok=True)
+        def drain():
+            time.sleep(.35)
+            server.task_dispatcher.shutdown()
             server.close()
+        threading.Thread(target=drain, daemon=False).start()
+
+    app.config["SHUTDOWN"] = shutdown
+    state.write_text(json.dumps({"port": int(server.effective_port), "instance": instance}))
+    if browser:
+        threading.Thread(target=open_when_ready, args=(state, True), daemon=True).start()
+    try:
+        server.run()
+    finally:
+        state.unlink(missing_ok=True)
+        server.close()
 
 
 if __name__ == "__main__":

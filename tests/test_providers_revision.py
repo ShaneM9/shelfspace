@@ -222,3 +222,23 @@ def test_restore_previous_schema_archive(app, client, submit):
     assert b"Backup restored" in response.data
     assert client.get(entry).status_code == 200
     assert b"Later entry" not in client.get("/home").data
+
+
+def test_game_import_reuses_company_for_multiple_roles(app, client, submit, monkeypatch):
+    from shelfspace.models import Company
+
+    provider = app.extensions["providers"].adapters["wikidata"]
+    monkeypatch.setattr(provider, "search", lambda *_: [result("Q123", "Test Game", "game")])
+    monkeypatch.setattr(provider, "details", lambda *_: (
+        {"title": "Test Game", "developers": "Example Studio", "publishers": "EXAMPLE STUDIO"},
+        {}, "https://www.wikidata.org/wiki/Q123",
+    ))
+    query = "/api/metadata/search?kind=game&provider=wikidata&q=Test+Game"
+    token = client.get(query).json["results"][0]["selection"]
+    location = add(submit, "Test Game", "game", selection=token)
+
+    with app.app_context():
+        item = db.session.get(Item, identifier(location))
+        assert {credit.role for credit in item.title.companies} == {"developer", "publisher"}
+        assert len({credit.company_id for credit in item.title.companies}) == 1
+        assert db.session.scalar(select(db.func.count(Company.id))) == 1
