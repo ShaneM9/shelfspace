@@ -1,0 +1,48 @@
+{% macro heading(title, subtitle) %}
+<header class="analytics-heading">
+  <div class="analytics-breadcrumb"><a class="crumb" href="{{ url_for('main.home') }}">← Home</a></div>
+  <h1>{{ title }}</h1><p>{{ subtitle }}</p>
+</header>
+{% endmacro %}
+
+{% macro metric(label, value, note='') %}
+<div class="metric-card"><dt>{{ label }}</dt><dd>{{ value }}</dd>{% if note %}<small>{{ note }}</small>{% endif %}</div>
+{% endmacro %}
+
+{% macro chart_panel(chart, mode) %}
+<article class="analytics-card chart-card">
+<h3>{{ chart.title }}</h3>
+{% if chart.labels %}
+<div class="chart-surface" data-chart="{{ chart|tojson|forceescape }}"><canvas aria-hidden="true"></canvas>{% if chart.kind=="doughnut" %}<strong class="donut-total" aria-hidden="true">{{ chart.series[0].data|sum }}</strong>{% endif %}</div>
+<details class="chart-data"><summary>View chart data</summary>
+<div class="analytics-table"><table><thead><tr><th scope="col">Category</th>{% for series in chart.series %}<th scope="col">{{ series.label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for label in chart.labels %}{% set index=loop.index0 %}<tr><th scope="row">{{ label }}</th>{% for series in chart.series %}<td>{% if chart.units=='bytes' %}{{ size(series.data[index]) }}{% elif chart.kind=='scatter' %}{{ series.data[index].count }}{% else %}{{ series.data[index] }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+</details>
+{% else %}<p class="muted">No data for this view yet.</p>{% endif %}
+</article>
+{% endmacro %}
+
+{% macro ranks(rows) %}
+{% if rows %}<ol class="analytics-ranking">{% for row in rows %}
+<li><span>{% if row|length>2 and row[2] %}<a href="{{ row[2] }}">{{ row[0] }}</a>{% else %}{{ row[0] }}{% endif %}</span><strong>{{ row[1] }}</strong></li>
+{% endfor %}</ol>{% else %}<p class="muted">No recorded values.</p>{% endif %}
+{% endmacro %}
+
+{% macro title_ranks(rows, label, runtime_browser=false) %}
+{% if rows %}<ol class="analytics-ranking title-ranking">{% for row in rows %}
+<li>{% if row.cover %}<img src="{{ url_for('main.artwork',asset_id=row.cover) }}" loading="lazy" alt="">{% endif %}
+{% if runtime_browser %}<a href="{{ url_for('main.collection',status='owned',kind='movie',ranking='runtime',match=row.rating) }}">{{ row.title }}</a>
+{% else %}<a href="{{ url_for('main.item',item_id=row.id) }}" data-modal>{{ row.title }}</a>{% endif %}
+<span><strong>{% if 'movies' in label and ('Longest' in label or 'Shortest' in label) %}{{ row.rating }} min{% else %}{{ '%.1f'|format(row.rating) }} / 5{% endif %}</strong>
+{% if 'community' in label|lower %}<small>{{ row.votes }} votes</small>{% endif %}</span>
+</li>{% endfor %}</ol>{% else %}<p class="muted">No qualifying titles.</p>{% endif %}
+{% endmacro %}
+
+
+{% macro backdrop(asset) %}
+{% if asset %}<img class="analytics-backdrop" src="{{ url_for('main.artwork',asset_id=asset) }}" loading="lazy" alt="">{% endif %}
+{% endmacro %}
+
+{% macro feature_art(rows) %}
+{% if rows %}{{ backdrop(rows[0].backdrop or rows[0].cover) }}{% endif %}
+{% endmacro %}

@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% import "_analytics.html" as report with context %}
+{% macro slide_emojis() %}<div class="slide-emoji" aria-hidden="true"><span>&#127918;</span><span>&#127916;</span><span>&#127881;</span></div>{% endmacro %}
+{% block title %}Just for Fun · Shelfspace{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='analytics.css') }}">
+<script src="{{ url_for('static', filename='analytics.js') }}" defer></script>
+<div class="analytics-page fun-page">
+{{ report.heading('Just for Fun', 'Because your collection is more than just numbers.') }}
+<section class="analytics-section" aria-labelledby="celebration-heading">
+<div class="analytics-section-title"><h2 id="celebration-heading">It's a Wrap</h2>
+{% if summary.titles %}<button type="button" class="button secondary" data-open-wrap>View slideshow</button>{% endif %}</div>
+<div class="fun-grid">{% for key,label,count,note in celebrations %}
+<article class="insight-card celebration analytics-art celebration-{{ key }}">
+{{ report.feature_art(celebration_art.get(key,[])) }}
+<h3>{{ label }}</h3><strong class="big-number">{{ count }}</strong><p>{{ note }}</p>
+</article>{% endfor %}</div>
+</section>
+{% if summary.titles %}<dialog class="wrap-dialog" data-wrap aria-labelledby="wrap-title">
+<div class="wrap-controls"><span data-wrap-counter aria-live="polite"></span><button type="button" class="button secondary" data-wrap-close>Close</button></div>
+<h2 id="wrap-title">It's a Wrap</h2>
+<article data-wrap-slide hidden class="wrap-slide celebration-era analytics-art"><h3>Your Shelfspace collection</h3><strong>{{ summary.titles }}</strong><p>Unique owned titles</p>{{ slide_emojis() }}</article>
+{% if personality.art %}<article data-wrap-slide hidden class="wrap-slide celebration-movie-night analytics-art">{{ report.feature_art(personality.art) }}<h3>Collector personality</h3><strong>{{ personality.title }}</strong><p>{{ personality.stat }}</p>
+<div class="mini-covers">{% for row in personality.art %}<img src="{{ url_for('main.artwork',asset_id=row.cover) }}" alt="{{ row.title }}" loading="lazy">{% endfor %}</div></article>{% endif %}
+{% for key,label,count,note in celebrations if count %}
+{% set art=celebration_art.get(key,[]) %}
+<article data-wrap-slide hidden class="wrap-slide analytics-art celebration-{{ key }}">
+{{ report.feature_art(art) }}<h3>{{ label }}</h3><strong>{{ count }}</strong><p>{{ note }}</p>
+{% if art and art[0].cover %}<div class="mini-covers"><img src="{{ url_for('main.artwork',asset_id=art[0].cover) }}" alt="{{ art[0].title }}" loading="lazy"></div>{% endif %}
+{% if not art %}{{ slide_emojis() }}{% endif %}</article>{% endfor %}
+{% for fact in facts[:4] %}<article data-wrap-slide hidden class="wrap-slide analytics-art">{{ report.backdrop(fact.cover) }}<h3>{{ fact.title }}</h3><strong>{{ fact.value }}</strong><p>{{ fact['copy'] }}</p>
+{% if fact.cover %}<div class="mini-covers"><img src="{{ url_for('main.artwork',asset_id=fact.cover) }}" alt="" loading="lazy"></div>{% else %}{{ slide_emojis() }}{% endif %}</article>{% endfor %}
+<div class="wrap-controls"><button type="button" class="button secondary" data-wrap-prev>Previous</button><button type="button" class="button secondary" data-wrap-next>Next</button></div>
+</dialog>{% endif %}
+<section aria-labelledby="personality-heading" class="personality-card analytics-art">
+{{ report.feature_art(personality.art) }}
+<p>Collector personality</p><h2 id="personality-heading">{{ personality.title }}</h2>
+<strong>{{ personality.stat }}</strong><p>{{ personality['copy'] }}</p>
+<div class="mini-covers personality-covers">{% for row in personality.art %}<a href="{{ url_for('main.item',item_id=row.id) }}" data-modal aria-label="{{ row.title }}"><img src="{{ url_for('main.artwork',asset_id=row.cover) }}" alt="" loading="lazy"></a>{% endfor %}</div>
+{% if not summary.entries %}<a class="button secondary" href="{{ url_for('main.home') }}">Start your collection</a>{% endif %}
+</section>
+{% if facts %}
+<section class="analytics-section"><div class="analytics-section-title"><h2>What makes your collection yours</h2>
+<a class="button secondary" href="{{ url_for('main.analytics_fun',variation=request.args.get('variation',0,type=int)+1) }}">Refresh fun facts</a></div>
+<div class="fun-grid">
+{% for fact in facts %}<article class="insight-card insight-{{ fact.key }}">
+{% if fact.cover %}<img src="{{ url_for('main.artwork',asset_id=fact.cover) }}" loading="lazy" alt="">{% endif %}
+<p>{{ fact.title }}</p><h3>{% if fact.item %}<a href="{{ url_for('main.item',item_id=fact.item) }}" data-modal>{{ fact.value }}</a>{% else %}{{ fact.value }}{% endif %}</h3><small>{{ fact['copy'] }}</small>
+</article>{% endfor %}
+</div></section>{% endif %}
+
+<section class="analytics-section" aria-labelledby="year-heading"><h2 id="year-heading">Pick a Year</h2>
+{% if years %}<article class="analytics-card year-browser" data-year-url="{{ url_for('main.analytics_year') }}">
+<h3 class="year-label">Your top {{ years|length }} release years</h3>
+<div class="analytics-actions year-controls" aria-label="Release years">
+{% for year,count in years %}<button type="button" class="button secondary" data-year="{{ year }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">#{{ loop.index }} &ndash; {{ year }}</button>{% endfor %}
+</div><div class="analytics-actions year-controls" aria-label="Media type">
+{% for key,label in [('all','All')] + (media_names.items()|list) %}<button type="button" class="button secondary" data-year-media="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>{% endfor %}
+</div>
+<p class="muted" data-year-status aria-live="polite"></p><div class="year-gallery" data-year-result></div>
+</article>{% else %}<p class="muted">Add a release year to an owned title to browse your collection by year.</p>{% endif %}
+</section>
+<section class="analytics-section" aria-labelledby="pick-heading"><h2 id="pick-heading">What should I pick?</h2>
+<div class="analytics-card picker" data-picker-url="{{ url_for('main.analytics_pick') }}">
+<label class="check"><input type="checkbox" data-picker-pending> Only entries marked Unplayed or Unwatched</label>
+<div class="analytics-actions">
+{% for key,label in [('game','Pick a game'),('movie','Pick a movie'),('tv','Pick a TV show'),('all','Surprise me')] %}
+<button type="button" class="button {{ 'secondary' if key!='all' }}" data-pick="{{ key }}">{{ label }}</button>{% endfor %}
+</div>
+<button type="button" class="button secondary" data-pick-again hidden>Try Again</button>
+<div class="picker-result analytics-art" data-picker-result aria-live="polite"><p class="muted">Pick something from your owned collection.</p></div>
+</div></section>
+
+{% if ranks %}
+<section class="analytics-section"><h2>Top fives</h2>
+<p class="muted">Ranked by distinct titles unless the heading specifies a rating or runtime. Equal values are ordered consistently.</p>
+<div class="analytics-grid">
+{% for label,rows,art in ranks %}<article class="analytics-card featured-rank"><h3>{{ label }}</h3>
+<div class="rank-winner analytics-art">{{ report.feature_art(art) }}{% if art and art[0].cover %}<a href="{{ url_for('main.item',item_id=art[0].id) }}" data-modal aria-label="{{ art[0].title }}"><img src="{{ url_for('main.artwork',asset_id=art[0].cover) }}" alt="" loading="lazy"></a>{% endif %}
+<strong>{{ rows[0][0] }}</strong><span>{{ rows[0][1] }} titles</span></div>
+<ol class="analytics-ranking" start="2">{% for name,count in rows[1:] %}<li><span>{{ loop.index+1 }}. {{ name }}</span><strong>{{ count }}</strong></li>{% endfor %}</ol></article>{% endfor %}
+</div></section>{% endif %}
+
+<section class="analytics-section" data-community-gallery><h2>Community Favourites</h2>
+<p class="muted">Based on community scores with at least five recorded votes. Titles without vote counts are excluded from this ranking.</p>
+<div class="analytics-actions" aria-label="Community favourites media type">
+{% for key,label in [('all','All')] + (media_names.items()|list) %}<button type="button" class="button secondary" data-gallery-button="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>{% endfor %}
+</div>
+{% for key,rows in gallery.items() %}<div data-gallery-panel="{{ key }}" {% if key!='all' %}hidden{% endif %}>
+{% set total,eligible,missing=gallery_coverage.get(key,(0,0,0)) %}
+<p class="muted">{{ eligible }} of {{ total }} owned titles qualify{% if missing %} &middot; {{ missing }} rated titles lack a vote count{% endif %}.</p>
+{% if rows %}<div class="year-gallery">{% for row in rows %}<a class="year-title" href="{{ url_for('main.item',item_id=row.id) }}" data-modal>
+{% if row.cover %}<img src="{{ url_for('main.artwork',asset_id=row.cover) }}" alt="" loading="lazy">{% endif %}
+<strong>{{ row.title }}</strong><small>{{ '%.1f'|format(row.rating*2) }} / 10 &middot; {{ row.votes }} votes</small>
+{% if row.year or row.platform %}<small>{{ [row.year,row.platform]|select|join(' / ') }}</small>{% endif %}</a>{% endfor %}</div>
+{% else %}<p class="muted">No qualifying titles for this media type.</p>{% endif %}</div>{% endfor %}
+</section>
+<section class="analytics-section" id="achievements"><div class="analytics-section-title"><h2>Collector achievements</h2>
+<a href="{{ url_for('main.analytics_fun',badges='all' if not explore else none,_anchor='achievements') }}">{{ 'Show collection badges' if explore else 'Explore all platform badges' }}</a></div>
+<p class="muted">{{ achievements|selectattr('unlocked')|list|length }} of {{ achievements|length }} unlocked. Earned badges stay unlocked as your collection changes.</p>
+{% for group,badges in achievements|groupby('group') %}
+<details class="analytics-card achievement-group" {% if group=='Milestones' %}open{% endif %}>
+<summary>{{ group }} <small>{{ badges|selectattr('unlocked')|list|length }} / {{ badges|length }}</small></summary>
+{% set icons={'Milestones':[127942,127775,127894,128142,128081], 'Media and formats':[128191,127916,128250,128190,127918], 'Genres':[128165,128123,128640,128149,127917], 'Platforms':[127918,128377,128187,128190,127941], 'Release eras':[128347,128197,8987,128252,128368], 'Collection management':[128218,128203,127912,128221,11088]} %}
+{% for family,related in badges|groupby('family') %}
+<div class="achievement-grid achievement-family">
+{% for badge in related|sort(attribute='target') %}<article class="achievement-card{% if badge.unlocked %} unlocked{% endif %}">
+{% set choices=icons[group] %}
+<span class="achievement-icon" aria-hidden="true">&#{{ choices[(loop.index0 + family|length) % (choices|length)] }};</span>
+<div><h3>{{ badge.title }}</h3><p>{{ badge.description }}</p>
+<progress value="{{ [badge.current,badge.target]|min }}" max="{{ badge.target }}" aria-label="{{ badge.title }} current progress"></progress>
+<small>{{ badge.current }} / {{ badge.target }}</small>
+{% if badge.recognised %}<small class="achievement-date">Unlocked {{ badge.recognised[:10] }}</small>{% elif badge.unlocked %}<small class="achievement-date">Unlocked</small>{% endif %}</div>
+</article>{% endfor %}
+</div>{% endfor %}</details>{% endfor %}</section>
+</div>
+{% endblock %}

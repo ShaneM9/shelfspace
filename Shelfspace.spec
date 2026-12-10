@@ -34,7 +34,7 @@ windows_version = VSVersionInfo(
 data_files = [
     (str(path), path.parent.relative_to(root).as_posix())
     for pattern in ("shelfspace/templates/*.html", "shelfspace/static/*.css",
-                    "shelfspace/static/*.js", "shelfspace/static/*.svg", "shelfspace/static/*.ico",
+                    "shelfspace/static/*.js", "shelfspace/static/chart-license.txt", "shelfspace/static/*.svg", "shelfspace/static/*.ico",
                     "migrations/versions/*.py", "migrations/env.py", "migrations/alembic.ini",
                     "migrations/script.py.mako", "LICENSE", "THIRD_PARTY.md")
     for path in sorted(root.glob(pattern))

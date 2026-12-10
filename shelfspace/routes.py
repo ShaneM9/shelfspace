@@ -148,6 +148,17 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
             query = query.where(Title.media_type.in_(("movie", "tv")))
         else:
             query = query.where(Title.media_type == kind)
+    from .analytics import MEDIA_RANKINGS
+
+    ranking = request.args.get("ranking", "")
+    match = request.args.get("match", "")[:512]
+    ranking_label = None
+    if status == "owned" and not custom_list and not favourites_kind and match and ranking in MEDIA_RANKINGS:
+        label, kinds, criterion = MEDIA_RANKINGS[ranking]
+        if kind in kinds:
+            value = request.args.get("match", type=int) if ranking == "runtime" else match
+            query = query.where(criterion(value))
+            ranking_label = label
     search = request.args.get("q", "").strip()[:160]
     if search:
         query = query.where(title_match(search))
@@ -185,7 +196,7 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
     for item in items:
         key = item.platform if grouped_platform else item.format if grouped_format else None
         grouped.setdefault(key, []).append(item)
-    if grouped_platform and not prefs["hide_empty"] and page == 1 and not search and not letter and not request.args.get("platform"):
+    if grouped_platform and not prefs["hide_empty"] and page == 1 and not search and not letter and not request.args.get("platform") and not ranking_label:
         for platform in all_rows(Platform, Platform.position, Platform.name):
             if platform.visible:
                 grouped.setdefault(platform, [])
@@ -198,6 +209,7 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
         return url_for(request.endpoint, **(params | request.view_args))
     return render_template("shelf.html", kind=kind, status=status, custom_list=custom_list, grouped=grouped,
                            grouped_platform=grouped_platform, grouped_format=grouped_format,
+                           ranking_label=ranking_label, ranking=ranking, rank_match=match,
                            platforms=[row for row in all_rows(Platform, Platform.position, Platform.name) if row.visible],
                            formats=[row for row in all_rows(Format, Format.name) if row.visible],
                            genres=all_rows(Genre, Genre.name), sorts=SORTS, sort=sort, search=search,
@@ -480,4 +492,4 @@ def download_item(item_id):
     return export_response([export_record(get(Item, item_id))], "json", f"shelfspace-item-{item_id}")
 
 
-from . import lists, metadata, settings  # Register route groups on the blueprint.
+from . import analytics_routes, lists, metadata, settings  # Register route groups on the blueprint.

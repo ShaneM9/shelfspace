@@ -27,7 +27,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
     if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
         launch_directory = Path(temporary) / "desktop copy"
         launch_directory.mkdir()
-        executable = shutil.copy2(root / "dist/Shelfspace.exe", launch_directory)
+        executable = shutil.copy2(root / os.environ.get("SHELFSPACE_SMOKE_EXE", "dist/Shelfspace.exe"), launch_directory)
         launcher = [str(executable), "--no-browser"]
     env = os.environ | {"SHELFSPACE_DATA_DIR": temporary}
     process = subprocess.Popen(launcher, env=env, cwd=launch_directory)
@@ -199,7 +199,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             expect(page.get_by_role("link", name="The Zenith")).to_be_visible()
             for index in range(13):
                 response = page.request.post(url + "/item/new", form={
-                    "csrf": csrf, "title": f"Page Film {index:02}", "kind": "movie",
+                    "csrf": csrf, "title": f"Page Film {index:02}", "kind": "movie", "release_year": "1998",
                 })
                 assert response.ok
             page.goto(url + "/collection/owned/movie")
@@ -231,6 +231,56 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             expect(dialog.get_by_role("heading", name="Page Film 12")).to_be_visible()
             page.keyboard.press("Escape")
             page.goto(url + "/home")
+            page.get_by_role("link", name="Stats for Nerds").click()
+            expect(page.get_by_role("heading", name="Stats for Nerds")).to_be_visible()
+            page.wait_for_function("() => window.Chart && Chart.getChart(document.querySelector('canvas'))")
+            for width, height in ((390, 844), (1280, 720), (1366, 768), (1920, 1080),
+                                  (2560, 1440), (3840, 2160)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_function("() => document.documentElement.scrollWidth === document.documentElement.clientWidth")
+            page.set_viewport_size({"width": 1920, "height": 900})
+            snapshots = os.environ.get("SHELFSPACE_SMOKE_SNAPSHOTS")
+            if snapshots:
+                page.screenshot(path=str(Path(snapshots) / "analytics-overview.png"))
+            tabs = page.get_by_role("navigation", name="Statistics sections")
+            tabs.get_by_role("link", name="Ratings").click()
+            expect(page.get_by_role("heading", name="Rating coverage by media")).to_be_visible()
+            tabs.get_by_role("link", name="Storage").click()
+            expect(page.get_by_text("Actual application storage", exact=True)).to_be_visible()
+            expect(page.locator("[data-storage-result] table")).to_be_attached()
+            page.locator("[data-quality-profile]").select_option("custom")
+            expect(page.get_by_role("spinbutton", name="Custom bitrate (Mbps)")).to_be_visible()
+            page.get_by_role("link", name="Home").click()
+            page.get_by_role("link", name="Just for Fun").click()
+            expect(page.get_by_role("heading", name="Just for Fun")).to_be_visible()
+            if snapshots:
+                page.screenshot(path=str(Path(snapshots) / "analytics-fun.png"))
+            year_browser = page.locator("[data-year-url]")
+            year_browser.get_by_role("button", name="Movies").click()
+            expect(year_browser.locator("[data-year-status]")).to_have_text("8 titles from 1998")
+            expect(year_browser.locator("[data-year-result] a")).to_have_count(8)
+            assert year_browser.evaluate("""panel =>
+                getComputedStyle(panel, "::before").backgroundSize.endsWith("cover") &&
+                Math.abs(panel.querySelector("[data-year-result]").getBoundingClientRect().right -
+                    panel.querySelector("[data-year-result] a:last-child").getBoundingClientRect().right) < 2
+            """)
+            year_browser.locator("[data-year-result] a").first.click()
+            expect(dialog).to_be_visible()
+            page.keyboard.press("Escape")
+            page.emulate_media(reduced_motion="reduce")
+            page.reload()
+            page.get_by_role("button", name="View slideshow").click()
+            expect(page.locator("[data-wrap]")).to_be_visible()
+            page.keyboard.press("ArrowRight")
+            expect(page.locator("[data-wrap-counter]")).to_have_text("2 / " + str(page.locator("[data-wrap-slide]").count()))
+            page.keyboard.press("Escape")
+            expect(page.locator("[data-wrap]")).to_be_hidden()
+            page.get_by_role("button", name="Pick a game").click()
+            expect(page.locator("[data-picker-result] a")).to_be_visible()
+            page.locator("[data-picker-result] a").click()
+            expect(dialog).to_be_visible()
+            page.keyboard.press("Escape")
+            page.get_by_role("link", name="Home").click()
             page.get_by_role("link", name="Pick a random title").click()
             expect(page.locator(".page-heading").get_by_role("link", name="Home")).to_be_visible()
             page.get_by_role("link", name="Settings").click()

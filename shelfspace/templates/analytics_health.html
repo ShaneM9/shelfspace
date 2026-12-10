@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Collection Health &middot; Shelfspace{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static',filename='analytics.css') }}">
+<div class="analytics-page"><header class="analytics-heading">
+<a class="crumb" href="{{ url_for('main.analytics_stats',tab=tab) }}">&larr; Back to {{ tab|capitalize }}</a><h1>Missing {{ label|lower }}</h1>
+</header>
+<p>{{ total }} matching entries. Open a title to edit its details.</p>
+{% if missing %}
+<ul class="analytics-card analytics-ranking title-ranking">{% for item in missing %}<li>
+{% if item.cover %}<img src="{{ url_for('main.artwork',asset_id=item.cover) }}" loading="lazy" alt="">{% endif %}
+<a href="{{ url_for('main.item',item_id=item.id) }}" data-modal>{{ item.title }}</a>
+<small>{{ [types[item.media_type],item.platform,item.format]|select|join(' / ') }}</small>
+</li>{% endfor %}</ul>
+{% if pages>1 %}<nav class="analytics-actions" aria-label="Missing metadata pages">
+{% if page>1 %}<a class="button secondary" href="{{ url_for('main.analytics_health',field=field,tab=tab,page=page-1) }}">Previous</a>{% endif %}
+<span>Page {{ page }} of {{ pages }}</span>
+{% if page<pages %}<a class="button secondary" href="{{ url_for('main.analytics_health',field=field,tab=tab,page=page+1) }}">Next</a>{% endif %}
+</nav>{% endif %}
+{% else %}<p>No owned entries are missing this field.</p>{% endif %}
+</div>
+{% endblock %}

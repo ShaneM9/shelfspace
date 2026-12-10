@@ -27,3 +27,13 @@ The local-first collection, launcher, virtual shelves, artwork storage, wishlist
 ## Verification
 
 All 17 pytest tests pass. The automated suite covers collection and migration regressions, provider configuration defaults and priority, deduplication and fallback, explicit selection, independent artwork, licensing and provenance, offline catalogue search and refresh, metadata overrides, title expiry, and restore of current and previous-schema backups. Browser smoke tests use isolated data and mocked provider results. See the test commands in [README.md](README.md).
+
+## Collection Analytics and Insights
+
+Stats for Nerds has six direct-linked tabs covering overview, catalogue, media, ratings, storage and health. It uses existing SQLite data and local Chart.js with accessible data tables. Storage scans run in a background worker with a five-minute cache. Health remediation is paginated and opens the standard record modal.
+
+Just for Fun includes artwork-led collection summaries, genre-based personalities, a slideshow, Pick a Year, expanded recommendations, top-five rankings, Community Favourites and achievement groups. Achievement IDs and recognition timestamps from the first pass are preserved in existing settings. No migration was required.
+
+The reference images are ignored by Git and excluded from PyInstaller packaging. [ANALYTICS.md](ANALYTICS.md) describes counting, projections, scoring and current data limitations.
+
+Synthetic tests exercise empty, incomplete, 1,000-entry and 10,000-entry collections. A local 10,000-entry check loaded Overview in about 0.16 seconds and Just for Fun in about 0.30 seconds. These timings measure server responses on one machine. Edge smoke coverage includes the analytics tabs, year sampling and title modals, slideshow keyboard navigation, reduced-motion settings, and viewport widths from 390 to 3,840 pixels.

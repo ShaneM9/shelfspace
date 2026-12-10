@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% import "_analytics.html" as report with context %}
+{% import "_components.html" as ui with context %}
+{% block title %}Stats for Nerds · Shelfspace{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='analytics.css') }}">
+<script src="{{ url_for('static', filename='chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='analytics.js') }}" defer></script>
+<div class="analytics-page">
+{{ report.heading('Stats for Nerds', 'A closer look at every title, every byte and everything in between.') }}
+
+<nav class="analytics-tabs" aria-label="Statistics sections">
+{% for key,label in tabs.items() %}<a href="{{ url_for('main.analytics_stats',tab=key) }}" {% if tab==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if tab=='overview' %}
+<section class="analytics-section"><h2>Collection overview</h2>
+<dl class="metric-grid">
+{{ report.metric('Owned titles', overview.titles) }}
+{% for key,label in media_names.items() %}{{ report.metric(label, overview.media.get(key,0)) }}{% endfor %}
+{{ report.metric('Wishlist entries', overview.wishlist_all) }}{{ report.metric('Custom lists', overview.lists) }}
+</dl>
+
+<div class="analytics-grid">{% for item in charts[:2] %}{{ report.chart_panel(item,'titles') }}{% endfor %}</div>
+{% for group in [charts[2:4], charts[4:6]] %}<div class="analytics-grid analytics-breakdown" title="A title can appear on multiple platforms or formats">{% for item in group %}{{ report.chart_panel(item,'titles') }}{% endfor %}</div>{% endfor %}
+</section>
+{% elif tab=='catalogue' %}
+<section class="analytics-section catalogue-charts"><h2>Release history and catalogue growth</h2>
+<dl class="metric-grid">
+{{ report.metric('Added this year', growth.year) }}
+{{ report.metric('Most active month', growth.busiest|join(', ') or 'Unavailable', growth.peak ~ ' entries' if growth.peak else '') }}
+{{ report.metric('Unknown release information', release.missing) }}
+{{ report.metric('First retained addition', growth.first.date() if growth.first else 'Unavailable') }}
+{{ report.metric('Most recent addition', growth.last.date() if growth.last else 'Unavailable') }}
+</dl>
+<p class="muted">Release years describe the media. Catalogue growth counts retained entries by the date you added them.</p>
+<div class="analytics-grid">{% for item in charts %}{{ report.chart_panel(item,'titles') }}{% endfor %}</div>
+</section>
+{% elif tab=='media' %}
+<section class="analytics-section"><h2>Genre and media breakdowns</h2>
+<p class="muted">Combined genre share counts genre assignments on unique titles. Titles can have multiple genres.</p>
+<div class="analytics-stack">{% for item in charts %}{{ report.chart_panel(item,'titles') }}{% endfor %}</div>
+<h3>Movie runtime</h3>
+<dl class="metric-grid">
+{{ report.metric('Total known runtime',duration(movies[1])) }}
+{{ report.metric('Average runtime',('%.0f min'|format(movies[2])) if movies[2] is not none else 'Unavailable') }}
+{{ report.metric('Runtime coverage',ratio(movies[0],overview.media.get('movie',0)) ~ '%',movies[0] ~ ' movies with runtime') }}
+</dl>
+{% if movies[0]<overview.media.get('movie',0) %}<a href="{{ url_for('main.analytics_health',field='movie_runtime',tab='media') }}">View movies missing runtime</a>{% endif %}
+<div class="analytics-stack">{% for key,label in media_names.items() %}
+<details class="analytics-card"><summary>{{ {'game':'Game','movie':'Movie','tv':'TV'}[key] }} rankings</summary>
+{% for title,rows,art in categories[key] %}
+<header class="ranking-banner analytics-art">{{ report.feature_art(art) }}<h3>{{ title }}</h3></header>
+{{ report.ranks(rows) }}{% else %}<p class="muted">No recorded rankings for {{ label|lower }} yet.</p>{% endfor %}
+{% if key=='movie' %}{% for title,rows in runtime_ranks %}<header class="ranking-banner analytics-art">{{ report.backdrop(rows[0].cover if rows else none) }}<h3>{{ title }}</h3></header>{{ report.title_ranks(rows,title,true) }}{% endfor %}{% endif %}
+{% if key=='tv' %}{% set tv=measured.media.tv %}<h3>Known TV ownership</h3><dl class="metric-grid">
+{{ report.metric('Owned seasons',tv.seasons if tv.seasons is not none else 'Unavailable') }}
+{{ report.metric('Owned episodes',tv.episodes if tv.episodes is not none else 'Unavailable') }}
+{{ report.metric('Viewing time',duration(tv.known_minutes)) }}</dl>{% endif %}
+</details>{% endfor %}</div>
+</section>
+{% elif tab=='ratings' %}
+{% include 'analytics_ratings.html' %}
+{% elif tab=='storage' %}
+<section class="analytics-section" id="actual-storage"><h2>Actual application storage</h2>
+<p class="muted">Application-wide measured file sizes in binary units. Shared files are counted once.</p>
+<article class="analytics-card" data-storage-url="{{ url_for('main.analytics_storage') }}">
+<p role="status" data-storage-status>Measuring recognised Shelfspace files…</p>
+<div class="analytics-table" data-storage-result></div>
+<div class="analytics-actions">
+<form action="{{ url_for('main.analytics_storage_refresh', **storage_args) }}" method="post">{{ ui.csrf() }}<button class="button secondary">Refresh storage analysis</button></form>
+<a class="crumb" href="{{ url_for('main.settings') }}#storage">Storage and maintenance</a>
+</div></article></section>
+
+<section class="analytics-section" id="projection"><h2>Digital storage projection</h2>
+<p class="muted"><strong>Estimated.</strong> Owned movies and TV in your collection. Gaming storage is excluded because installed and archival sizes are unavailable.</p>
+<form class="analytics-card analytics-filters projection-controls" method="get" action="{{ url_for('main.analytics_stats') }}#projection">
+<input type="hidden" name="tab" value="storage">
+<label>Video quality<select name="quality" data-quality-profile>{% for key,(label,bitrate) in profiles.items() %}<option value="{{ key }}" {% if key==assumptions.profile %}selected{% endif %}>{{ label }}{% if key!='custom' %} · {{ bitrate }} Mbps{% endif %}</option>{% endfor %}</select></label>
+<label data-custom-bitrate {% if assumptions.profile!='custom' %}hidden{% endif %}>Custom bitrate (Mbps)<input type="number" data-no-stepper name="bitrate" min=".5" max="250" step=".1" value="{{ assumptions.bitrate }}"></label>
+<label>Assumed movie runtime (min)<input type="number" data-no-stepper name="movie_minutes" min="1" max="600" value="{{ assumptions.movie_minutes }}"></label>
+<label>Assumed episode runtime (min)<input type="number" data-no-stepper name="episode_minutes" min="1" max="240" value="{{ assumptions.episode_minutes }}"></label>
+<label>Assumed episodes when unknown<input type="number" data-no-stepper name="episodes" min="1" max="1000" value="{{ assumptions.episodes }}"></label>
+<label>Capacity kept free (%)<input type="number" data-no-stepper name="free_percent" min="0" max="80" value="{{ assumptions.free_percent }}"></label>
+<label>Allowance for extras (%)<input type="number" data-no-stepper name="extras_percent" min="0" max="100" value="{{ assumptions.extras_percent }}"></label>
+<label class="check"><input type="checkbox" name="estimate_missing" value="yes" {% if assumptions.estimate_missing %}checked{% endif %}> Estimate missing runtimes or owned episode counts</label>
+<div class="analytics-actions"><button class="button secondary">Recalculate estimates</button></div>
+</form>
+<dl class="metric-grid">
+{% for key,bucket in projection.media.items() %}{{ report.metric('Estimated ' ~ media_names[key] ~ ' storage',size(bucket.bytes), bucket.known ~ ' of ' ~ bucket.total ~ ' with known metadata · ' ~ bucket.estimated ~ ' use assumptions') }}{% endfor %}
+{{ report.metric('Estimated combined video',size(projection.total)) }}{{ report.metric('Suggested usable capacity',size(projection.capacity),'Estimated · includes extras and free-space allowance') }}
+</dl>
+<details class="analytics-card"><summary>How the estimates are calculated</summary><p>Video time is multiplied by the selected bitrate. Capacity reserves free space after adding the extras allowance. TV records with unspecified ownership are excluded.</p></details>
+{{ report.chart_panel(projection_chart, 'titles') }}
+</section>
+<section class="analytics-section analytics-card connected-storage"><h2>Connected Storage</h2><p>Planned for a future Shelfspace Server integration.</p></section>
+
+{% elif tab=='health' %}
+<section class="analytics-section"><h2>Collection health</h2>
+{% if health %}
+<dl class="metric-grid">
+{{ report.metric('Metadata fields to review',maintenance,'Across owned entries') }}
+{% for key in ['cover','release','movie_runtime','personal'] if key in fields %}
+{% set _,label,present,applicable,percent=fields[key] %}
+{{ report.metric(label,percent ~ '%',present ~ ' of ' ~ applicable ~ ' applicable entries') }}
+{% endfor %}</dl>
+{% endif %}
+<p class="muted">Titles and media types are required at entry. The fields below are optional and are measured per applicable owned entry.</p>
+{% for group,keys in [('Metadata enrichment',none),('Personal information',['personal','purchase'])] %}
+<article class="analytics-card health-card"><h3>{{ group }}</h3>
+{% for key,label,present,applicable,percent in health if (key in ['personal','purchase']) == (keys is not none) %}
+<div class="health-row health-{{ 'high' if percent>=85 else 'mid' if percent>=50 else 'low' }}">
+<span>{{ label }}</span><span>{{ present }} / {{ applicable }} &middot; {{ percent }}%</span>
+<progress value="{{ present }}" max="{{ applicable }}" aria-label="{{ label }} coverage"></progress>
+{% if present < applicable %}<a href="{{ url_for('main.analytics_health',field=key) }}">View missing</a>{% endif %}</div>
+{% else %}<p class="muted">Add a title to see metadata coverage.</p>{% endfor %}
+</article>{% endfor %}</section>
+{% endif %}
+</div>
+{% endblock %}

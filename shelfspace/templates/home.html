@@ -15,11 +15,16 @@
 {% else %}<div class="empty inline-empty"><span>{{ ui.icon('lists') }}</span><div><strong>Your shelves are ready.</strong><p>Add a game, movie or TV series to get started.</p></div><a class="button secondary" href="{{ url_for('main.add_item') }}" data-modal>Add your first item</a></div>{% endif %}
 </section>
 <section class="section">
-<div class="section-heading"><h2>Collection statistics</h2></div>
-<div class="stats">
-{% for kind in ['game','movie','tv'] %}<div><strong>{{ totals.get(kind, 0) }}</strong><span>{{ types[kind] }}</span></div>{% endfor %}
-<div><strong>{{ wishlist_count }}</strong><span>Wishlist</span></div><div><strong>{{ list_count }}</strong><span>Lists</span></div>
-</div>
+<link rel="stylesheet" href="{{ url_for('static', filename='analytics.css') }}">
+<div class="section-heading"><h2>Analytics Dashboards</h2></div>
+<nav class="analytics-tiles" aria-label="Analytics dashboards">
+  <a class="analytics-tile nerds" href="{{ url_for('main.analytics_stats') }}">
+    <svg class="tile-decoration tile-graph" viewBox="0 0 250 100" aria-hidden="true"><path d="M5 90 L51 76 88 79 124 45 167 55 205 21 245 10" fill="none" stroke="currentColor" stroke-width="4"/><path d="M5 90 L51 76 88 79 124 45 167 55 205 21 245 10 V100 H5Z" fill="currentColor" opacity=".25"/></svg><span aria-hidden="true">{{ ui.icon('chart') }}</span><span><strong>Stats for Nerds</strong><small>Every title. Every byte. Every detail.</small></span>
+  </a>
+  <a class="analytics-tile fun" href="{{ url_for('main.analytics_fun') }}">
+    <span class="tile-decoration tile-emoji" aria-hidden="true"><i>&#127918;</i><i>&#127916;</i><i>&#127881;</i></span><span aria-hidden="true">{{ ui.icon('sparkle') }}</span><span><strong>Just for Fun</strong><small>Discover what makes your collection yours.</small></span>
+  </a>
+</nav>
 </section>
 {% if sample_lists %}<section class="section"><div class="section-heading"><h2>My Lists</h2><a href="{{ url_for('main.lists') }}">View all</a></div><div class="shelf-row home-shelf">{% for record in sample_lists %}{{ ui.list_case(record) }}{% endfor %}</div></section>{% endif %}
 {% endblock %}

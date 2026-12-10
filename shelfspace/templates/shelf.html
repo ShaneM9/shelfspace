@@ -14,7 +14,10 @@
 {% if kind in ['screen','movie','tv'] %}
 <nav class="segmented" aria-label="Media type">{% for key in ['screen','movie','tv'] %}<a href="{{ url_for('main.collection',kind=key,status=status) }}" {{ 'aria-current=page' if key == kind }}>{{ types[key] }}</a>{% endfor %}</nav>
 {% endif %}
+{% if ranking_label %}<p class="muted">{{ ranking_label }} &middot; {{ rank_match }}
+<a class="crumb" href="{{ shelf_url(ranking=none, match=none, page=none) }}">Clear ranking filter</a></p>{% endif %}
 <form method="get" class="toolbar">
+  {% if ranking_label %}<input type="hidden" name="ranking" value="{{ ranking }}"><input type="hidden" name="match" value="{{ rank_match }}">{% endif %}
   <div class="toolbar-search">
     <label>Search collection<input type="search" name="q" placeholder="Search titles" value="{{ search }}"></label>
     <nav class="alphabet-filter" aria-label="Filter titles by first letter">

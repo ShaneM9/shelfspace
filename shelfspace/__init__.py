@@ -69,6 +69,8 @@ def create_app(config=None):
     app.cli.add_command(demo_command)
     app.extensions["providers"] = ProviderService(data)
     app.extensions["storage_lock"] = RLock()
+    from .analytics_storage import StorageAnalysis
+    app.extensions["storage_analysis"] = StorageAnalysis(data)
 
     def csrf_token():
         if "csrf" not in session:

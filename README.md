@@ -2,6 +2,10 @@
 
 **Your collection. Your universe.** · **0.2.0-beta.1**
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-blue)
+[![Version 0.2.0 beta 1](https://img.shields.io/badge/version-0.2.0--beta.1-violet)](shelfspace/version.py)
+
 Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
 
 ## 🍿 Coming soon!
@@ -42,6 +46,12 @@ The executable is a single file you can copy to your desktop. You can also run `
 3. Open the item to upload or choose a cover, add notes, or place it in a list. From **Wishlist**, use **Move to collection** after you buy an item.
 
 Press `/` to search your collection. Use **Settings** to adjust your shelves, manage providers and back up your data.
+
+## 📊 Analytics
+
+Open **Analytics Dashboards** on Home. **Stats for Nerds** shows collection composition, release history, catalogue growth, ratings, recorded spending, and metadata coverage. It also separates actual Shelfspace storage from configurable estimates for playable video. **Just for Fun** offers collection insights, top fives, achievements, and a local random picker.
+
+Analytics work offline and default to owned, unique titles. Switch to collection entries to count each edition or copy. Chart data is available as a table under each chart. [How analytics are calculated](ANALYTICS.md)
 
 ## 🔎 Metadata and cover art
 

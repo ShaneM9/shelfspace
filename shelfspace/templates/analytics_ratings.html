@@ -1,0 +1,27 @@
+<section class="analytics-section"><h2>Ratings</h2>
+<p class="muted">Ratings use a ten-point scale. Each owned title counts once. Personal ratings use the mean of your rated copies.</p>
+<dl class="metric-grid">
+{{ report.metric('Personally rated', own|length, ratio(own|length,total) ~ '% coverage') }}
+{{ report.metric('Personally unrated', total-own|length) }}
+{{ report.metric('Average personal rating', '%.2f / 10'|format(avg_own) if avg_own is not none else 'Unavailable') }}
+{{ report.metric('Average community rating', '%.2f / 10'|format(avg_community) if avg_community is not none else 'Unavailable') }}
+{{ report.metric('Titles rated both ways', paired|length) }}
+{{ report.metric('Average difference', '%+.2f'|format(signed) if signed is not none else 'Unavailable', 'Personal minus community') }}
+{{ report.metric('Average absolute difference', '%.2f'|format(absolute) if absolute is not none else 'Unavailable') }}
+</dl>
+<div class="analytics-actions">
+{% if total>own|length %}<a href="{{ url_for('main.analytics_health',field='personal',tab='ratings') }}">View titles missing personal ratings</a>{% endif %}
+{% if total>community|length %}<a href="{{ url_for('main.analytics_health',field='community',tab='ratings') }}">View titles missing community ratings</a>{% endif %}
+</div>
+<div class="analytics-grid">{{ report.chart_panel(distribution,'titles') }}{{ report.chart_panel(agreement,'titles') }}</div>
+<article class="analytics-card"><h3>Rating coverage by media</h3><div class="analytics-table"><table>
+<thead><tr><th scope="col">Media</th><th scope="col">Owned titles</th><th scope="col">Personal</th><th scope="col">Community</th></tr></thead>
+<tbody>{% for name,total,own,community in coverage %}<tr><th scope="row">{{ name }}</th><td>{{ total }}</td><td>{{ own }} ({{ ratio(own,total) }}%)</td><td>{{ community }} ({{ ratio(community,total) }}%)</td></tr>{% endfor %}</tbody>
+</table></div></article>
+<div class="analytics-grid ratings-comparisons">{% for title,rows in comparisons %}<article class="analytics-card"><h3>{{ title }}</h3>
+{% if rows %}<ol class="analytics-ranking title-ranking">{% for row in rows %}<li>
+{% if row.cover %}<img src="{{ url_for('main.artwork',asset_id=row.cover) }}" loading="lazy" alt="">{% endif %}
+<a href="{{ url_for('main.item',item_id=row.id) }}" data-modal>{{ row.title }}</a>
+<small>{{ '%.2f'|format(row.personal) }} personal / {{ '%.2f'|format(row.community) }} community</small>
+</li>{% endfor %}</ol>{% else %}<p class="muted">No qualifying titles.</p>{% endif %}</article>{% endfor %}</div>
+</section>

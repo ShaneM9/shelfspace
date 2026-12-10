@@ -44,7 +44,7 @@ function confirmDiscard(scope) {
 function enhanceNumberFields(scope) {
   for (const input of scope.querySelectorAll('label > input[type="number"]')) {
     const label = input.parentElement;
-    if (label.parentElement.matches(".number-field") || input.step === "any") continue;
+    if (label.parentElement.matches(".number-field") || input.step === "any" || input.hasAttribute("data-no-stepper")) continue;
 
     const name = label.textContent.trim();
     const field = node("div", "number-field");
