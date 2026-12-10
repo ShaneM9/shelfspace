@@ -4,6 +4,16 @@
 
 Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
 
+## 🍿 Coming soon!
+
+- NAS integration
+- Docker-based running, in cohort with Jellyfin for media playback in-app
+- Dashboards to show fun insights (top ten favourite years-of-release, preferred medium - DVD, Blu-ray, VHS etc, graphical make-up by genre etc... like Spotify Wrapped, but live, and based on your entire media collection)
+- Meaningful data, like space-on-disk if using a NAS, estimated collection value, improved numerical data analytics and visuals etc.
+- Of course we will continue to improve UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
+
+We've got big plans for Shelfspace. Heck, the intention is to use it as our daily-driver - our "Netflix-at-home" - with way better content, and no corpo ads to ruin the experience! - so you'll see all kinds of things popping up in the coming months.
+
 ## 🚀 Get started on Windows
 
 Build `Shelfspace.exe` locally on Windows with Python 3.11 or newer available as `python`. Open PowerShell in the Shelfspace folder, where `Shelfspace.spec` is located, and paste this block.
