@@ -8,12 +8,20 @@
 
 Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
 
+## 🎬 Current features
+
+- Add and track your games, movies and tv shows - add your DVDs, Blu-rays, carts, and use the built-in API connections to grab publicly-available data and images
+- View your collections in a shelf-like layout
+- Create and curate: Custom lists and a wishlist feature, and add titles to your favourites
+- Analytics dashboards to track your collection visually, see how big it is on-disk, estimate space requirements for digitizing content, and see what data is missing
+- It's a Wrap! Fun insights into your collecting habits, preferences, and see how your scoring and tastes compare to the community as a whole
+- Fully-realised settings and options to tailor the app to you
+- Simple SQLite database keeps track of everything for you
+
 ## 🍿 Coming soon!
 
 - NAS integration
 - Docker-based running, in cohort with Jellyfin for media playback in-app
-- Dashboards to show fun insights (top ten favourite years-of-release, preferred medium - DVD, Blu-ray, VHS etc, graphical make-up by genre etc... like Spotify Wrapped, but live, and based on your entire media collection)
-- Meaningful data, like space-on-disk if using a NAS, estimated collection value, improved numerical data analytics and visuals etc.
 - Of course we will continue to improve UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
 
 We've got big plans for Shelfspace. Heck, the intention is to use it as our daily-driver - our "Netflix-at-home" - with way better content, and no corpo ads to ruin the experience! - so you'll see all kinds of things popping up in the coming months.
