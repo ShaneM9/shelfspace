@@ -3,6 +3,7 @@ import io
 import json
 from collections import OrderedDict
 from functools import wraps
+from string import ascii_uppercase
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
@@ -10,13 +11,15 @@ from sqlalchemy import func, select
 
 from . import preferences
 from .catalogue import (COMMON, DETAILS, OWNERSHIP, SORTS, apply_metadata, apply_ownership,
-                        eager_items, existing_title, field_values, order_items, scalar, title_match)
-from .config import TYPES
+                        eager_items, existing_title, field_values, order_items, scalar, title_match, title_sort_key)
+from .config import FAVOURITES, TYPES
 from .images import cleanup, set_cover, store
 from .models import (Artwork, CustomList, Format, Genre, Item, Membership, Platform, Title, db, now)
 
 bp = Blueprint("main", __name__)
 PAGE_SIZE = 48
+PAGE_SIZES = (12, 24, 48, 96)
+ALPHABET = ("#", *ascii_uppercase)
 
 
 def locked(function):
@@ -38,6 +41,17 @@ def all_rows(model, *order):
     return db.session.scalars(select(model).order_by(*order)).all()
 
 
+def visible_choices(model, *order):
+    return db.session.scalars(select(model).where(model.visible.is_(True)).order_by(*order)).all()
+
+
+def visible_items(query):
+    return query.where(
+        (Item.platform_id.is_(None) | Item.platform.has(Platform.visible.is_(True))),
+        (Item.format_id.is_(None) | Item.format.has(Format.visible.is_(True))),
+    )
+
+
 def catalogue_url(kind, status):
     return url_for("main.collection", kind=kind, status=status)
 
@@ -47,8 +61,8 @@ def item_url(item):
 
 
 def form_context(item=None, kind="game", status="owned"):
-    return dict(item=item, kind=kind, status=status, platforms=all_rows(Platform, Platform.position, Platform.name),
-                formats=all_rows(Format, Format.name), ownership_fields=OWNERSHIP, common=COMMON,
+    return dict(item=item, kind=kind, status=status, platforms=visible_choices(Platform, Platform.position, Platform.name),
+                formats=visible_choices(Format, Format.name), ownership_fields=OWNERSHIP, common=COMMON,
                 detail_fields=DETAILS[kind][1], metadata=field_values(item.title) if item else {},
                 lists=all_rows(CustomList, CustomList.position, CustomList.name) if item else [])
 
@@ -77,11 +91,11 @@ def home():
             return redirect(catalogue_url(startup, "owned"))
         if startup in {"wishlist", "lists"}:
             return redirect(url_for(f"main.{startup}"))
-    totals = dict(db.session.execute(select(Title.media_type, func.count(Item.id)).join(Item)
+    totals = dict(db.session.execute(visible_items(select(Title.media_type, func.count(Item.id)).join(Item))
                                     .where(Item.ownership_status == "owned").group_by(Title.media_type)).all())
-    wishlist_count = db.session.scalar(select(func.count(Item.id)).where(Item.ownership_status == "wishlist"))
+    wishlist_count = db.session.scalar(visible_items(select(func.count(Item.id))).where(Item.ownership_status == "wishlist"))
     list_count = db.session.scalar(select(func.count(CustomList.id)))
-    recent = db.session.scalars(eager_items().where(Item.ownership_status == "owned")
+    recent = db.session.scalars(visible_items(eager_items()).where(Item.ownership_status == "owned")
                                 .order_by(Item.added_at.desc(), Item.id.desc()).limit(12)).all()
     blades = media_blades(("game", "tv", "movie"), "owned", totals)
     blades.extend([
@@ -99,7 +113,7 @@ def recent_cover(status, kind=None):
              .where(Item.ownership_status == status, func.coalesce(Item.cover_id, Title.cover_id).is_not(None)))
     if kind:
         query = query.where(Title.media_type == kind)
-    return db.session.scalar(query.order_by(Item.added_at.desc()).limit(1))
+    return db.session.scalar(visible_items(query).order_by(Item.added_at.desc()).limit(1))
 
 
 def media_blades(kinds, status, totals):
@@ -109,7 +123,7 @@ def media_blades(kinds, status, totals):
 
 @bp.get("/wishlist")
 def wishlist():
-    totals = dict(db.session.execute(select(Title.media_type, func.count(Item.id)).join(Item)
+    totals = dict(db.session.execute(visible_items(select(Title.media_type, func.count(Item.id)).join(Item))
                                      .where(Item.ownership_status == "wishlist").group_by(Title.media_type)).all())
     return render_template("wishlist.html", blades=media_blades(("game", "movie", "tv"), "wishlist", totals))
 
@@ -121,10 +135,12 @@ def collection(status, kind):
     return display_shelf(status, kind)
 
 
-def display_shelf(status=None, kind=None, custom_list=None):
+def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None):
     prefs = preferences()
-    query = eager_items().join(Title).outerjoin(Platform).outerjoin(Format)
-    if custom_list:
+    query = visible_items(eager_items().join(Title).outerjoin(Platform).outerjoin(Format))
+    if favourites_kind:
+        query = query.where(Title.media_type == favourites_kind, Item.favourite.is_(True))
+    elif custom_list:
         query = query.join(Membership).where(Membership.list_id == custom_list.id)
     else:
         query = query.where(Item.ownership_status == status)
@@ -132,11 +148,11 @@ def display_shelf(status=None, kind=None, custom_list=None):
             query = query.where(Title.media_type.in_(("movie", "tv")))
         else:
             query = query.where(Title.media_type == kind)
-        if kind == "game":
-            query = query.where((Item.platform_id.is_(None)) | Platform.visible.is_(True))
     search = request.args.get("q", "").strip()[:160]
     if search:
         query = query.where(title_match(search))
+    letter = selected_letter()
+    query = filter_initial(query, letter, title_sort_key(prefs["ignore_title_article"]))
     for name, column in (("platform", Item.platform_id), ("format", Item.format_id), ("year", Title.release_year)):
         value = request.args.get(name, type=int)
         if value:
@@ -155,29 +171,38 @@ def display_shelf(status=None, kind=None, custom_list=None):
         query = query.order_by(Platform.position.asc().nulls_last(), Platform.name)
     if grouped_format:
         query = query.order_by(Format.name.asc().nulls_last())
-    query = order_items(query, sort)
-    page = max(1, min(100_000, request.args.get("page", 1, type=int)))
-    items = db.session.scalars(query.offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE + 1)).all()
+    query = order_items(query, sort, prefs["ignore_title_article"])
+    if request.args.get("browse_ids") == "1":
+        return {"ids": db.session.scalars(query.with_only_columns(Item.id)).all()}
+    per_page = request.args.get("per_page", PAGE_SIZE, type=int)
+    if per_page not in PAGE_SIZES:
+        per_page = PAGE_SIZE
+    count = db.session.scalar(select(func.count()).select_from(query.with_only_columns(Item.id).order_by(None).subquery()))
+    pages = max(1, (count + per_page - 1) // per_page)
+    page = max(1, min(pages, request.args.get("page", 1, type=int)))
+    items = db.session.scalars(query.offset((page - 1) * per_page).limit(per_page)).all()
     grouped = OrderedDict()
-    for item in items[:PAGE_SIZE]:
+    for item in items:
         key = item.platform if grouped_platform else item.format if grouped_format else None
         grouped.setdefault(key, []).append(item)
-    if grouped_platform and not prefs["hide_empty"] and page == 1 and not search and not request.args.get("platform"):
+    if grouped_platform and not prefs["hide_empty"] and page == 1 and not search and not letter and not request.args.get("platform"):
         for platform in all_rows(Platform, Platform.position, Platform.name):
             if platform.visible:
                 grouped.setdefault(platform, [])
         grouped = OrderedDict(sorted(grouped.items(), key=lambda pair: (
             pair[0] is None, pair[0].position if pair[0] else 0, pair[0].name if pair[0] else "")))
     args = request.args.to_dict()
-    def page_url(number):
-        return url_for(request.endpoint, **(request.view_args | args | {"page": number}))
+
+    def shelf_url(**changes):
+        params = {key: value for key, value in (args | changes).items() if value is not None}
+        return url_for(request.endpoint, **(params | request.view_args))
     return render_template("shelf.html", kind=kind, status=status, custom_list=custom_list, grouped=grouped,
                            grouped_platform=grouped_platform, grouped_format=grouped_format,
                            platforms=[row for row in all_rows(Platform, Platform.position, Platform.name) if row.visible],
                            formats=[row for row in all_rows(Format, Format.name) if row.visible],
                            genres=all_rows(Genre, Genre.name), sorts=SORTS, sort=sort, search=search,
-                           next_url=page_url(page + 1) if len(items) > PAGE_SIZE else None,
-                           previous_url=page_url(page - 1) if page > 1 else None, page=page,
+                           shelf_url=shelf_url, page=page, pages=pages, per_page=per_page, page_sizes=PAGE_SIZES,
+                           alphabet=ALPHABET, letter=letter, favourites_heading=FAVOURITES.get(favourites_kind),
                            view=request.args.get("view", prefs["view"]),
                            size=request.args.get("size", prefs["cover_size"]))
 
@@ -236,6 +261,15 @@ def add_item():
 def item(item_id):
     record = get(Item, item_id)
     return render_template("item.html", **form_context(record, record.title.media_type, record.ownership_status))
+
+
+@bp.post("/item/<int:item_id>/favourite")
+@locked
+def favourite_item(item_id):
+    item = get(Item, item_id)
+    item.favourite = request.form.get("favourite") == "yes"
+    db.session.commit()
+    return redirect(item_url(item))
 
 
 @bp.route("/item/<int:item_id>/edit", methods=["GET", "POST"])
@@ -338,29 +372,46 @@ def artwork(asset_id):
                                max_age=86400)
 
 
+def selected_letter():
+    letter = request.args.get("letter", "").upper()
+    return letter if letter in ALPHABET else ""
+
+
+def filter_initial(query, letter, sort_title):
+    if not letter:
+        return query
+    initial = func.upper(func.substr(sort_title, 1, 1))
+    return query.where(~initial.in_(tuple(ascii_uppercase)) if letter == "#" else initial == letter)
+
+
 @bp.get("/search")
 def search():
-    return render_template("search.html", initial=request.args.get("q", ""))
+    return render_template("search.html", initial=request.args.get("q", ""), alphabet=ALPHABET)
 
 
 @bp.get("/api/search")
 def search_api():
     term = request.args.get("q", "").strip()[:160]
     groups = {}
-    if term:
+    sort_title = title_sort_key(preferences()["ignore_title_article"])
+    letter = selected_letter()
+    if term or letter:
         for label, kind, status in [("Games", "game", "owned"), ("Movies", "movie", "owned"),
                                      ("TV", "tv", "owned"), ("Wishlist", None, "wishlist")]:
-            query = eager_items().join(Title).where(Item.ownership_status == status, title_match(term))
+            query = visible_items(eager_items().join(Title)).where(Item.ownership_status == status)
+            query = filter_initial(query, letter, sort_title)
+            if term:
+                query = query.where(title_match(term))
             if kind:
                 query = query.where(Title.media_type == kind)
-            rows = db.session.scalars(query.order_by(Title.title, Item.id).limit(12)).all()
+            rows = db.session.scalars(query.order_by(sort_title, Item.id).limit(12)).all()
             if rows:
                 groups[label] = [{"title": row.title.title, "url": item_url(row),
                                   "meta": row.platform.name if row.platform else row.format.name if row.format else TYPES[row.title.media_type],
                                   "image": url_for("main.artwork", asset_id=row.preview.id) if row.preview else None}
                                  for row in rows]
         found = db.session.scalars(select(CustomList).where(CustomList.name.icontains(term, autoescape=True))
-                                   .order_by(CustomList.name).limit(12)).all()
+                                   .order_by(CustomList.name).limit(12)).all() if term and not letter else []
         if found:
             groups["My Lists"] = [{"title": row.name, "url": url_for("main.list_view", list_id=row.id),
                                    "image": url_for("main.artwork", asset_id=row.cover_id) if row.cover_id else None}
@@ -370,7 +421,7 @@ def search_api():
 
 @bp.get("/random")
 def random_item():
-    record = db.session.scalar(select(Item).where(Item.ownership_status == "owned")
+    record = db.session.scalar(visible_items(select(Item)).where(Item.ownership_status == "owned")
                                .order_by(func.random()).limit(1))
     if record is None:
         flash("Add something to your collection first.", "error")

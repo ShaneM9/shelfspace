@@ -95,11 +95,18 @@
 <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if prefs[provider~'_enabled'] }}>Enable provider</label>
 <div class="actions"><button class="button" name="action" value="save">{{ 'Save credentials' if info.credentials else 'Save provider' }}</button><button class="button secondary" name="action" value="test">{{ 'Test saved connection' if info.credentials else 'Check availability' }}</button>{% if info.credentials %}<button class="button danger" name="action" value="remove">Remove credentials</button>{% endif %}</div>
 </form>
+{% if provider in ['igdb','tmdb'] %}
+<form action="{{ url_for('main.provider_artwork_settings',provider=provider) }}" method="post" data-dirty>
+{{ ui.csrf() }}
+<label class="check"><input type="checkbox" name="native_artwork" {{ 'checked' if prefs[provider~'_native_artwork'] }}> Match cover shape to downloaded artwork</label>
+<button class="button secondary">Save artwork setting</button>
+</form>
+{% endif %}
 {% set u=usage.get(provider) %}<p class="muted">{{ u.requests if u else 0 }} requests · {{ u.failures if u else 0 }} failures{% if u %} · Last response: {{ u.last_status }}{% endif %}</p>
 {% if provider == 'libretro' %}
 <p>{{ catalogue.count }} releases · {{ '%.2f MB'|format(catalogue.bytes/1048576) }} · Updated {{ catalogue.updated or 'never' }}</p>
 <form action="{{ url_for('main.libretro_catalogue') }}" method="post" class="inline-form" data-catalogue-refresh>{{ ui.csrf() }}
-<label>Platform<select name="platform">{% for name in libretro_platforms %}<option>{{ name }}</option>{% endfor %}</select></label><button class="button secondary">Download or refresh index</button><output aria-live="polite"></output>
+<label>Platform<select name="platform">{% for name in libretro_platforms %}<option>{{ name }}</option>{% endfor %}</select></label><button class="button secondary" {{ "disabled" if not libretro_platforms }}>Download or refresh index</button><output aria-live="polite"></output>
 </form>
 {% endif %}
 {% endif %}

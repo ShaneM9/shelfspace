@@ -27,8 +27,8 @@
 {% endmacro %}
 
 {% macro case(record, show_ownership=false) %}
-<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal aria-label="{{ record.title.title }}{% if record.edition %}, {{ record.edition }}{% endif %}">
-  <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}" style="--case-ratio:{{ record.ratio }}">
+<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if record.edition %}, {{ record.edition }}{% endif %}">
+  <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}" style="--case-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }};{% if record.native_artwork_ratio(prefs) %}--grid-case-ratio:{{ record.native_artwork_ratio(prefs) }}{% endif %}">
   {% if record.preview %}<img src="{{ url_for('main.artwork',asset_id=record.preview.id) }}" loading="lazy" decoding="async" alt="">
   {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong>{% if record.title.release_year %}<small>{{ record.title.release_year }}</small>{% endif %}</span>{% endif %}
   {% if show_ownership and record.ownership_status == 'wishlist' %}<span class="case-status">Wishlist</span>{% endif %}
@@ -59,11 +59,24 @@
 </label>
 {% endmacro %}
 
+{% macro unassigned(existing) %}
+{% if existing and not existing.visible %}<option value="">Keep current assignment</option><option value="0">Unspecified</option>
+{% else %}<option value="">Unspecified</option>{% endif %}
+{% endmacro %}
+
 {% macro collection_select(record, platforms, formats, kind, submitted=none) %}
-{% if kind == 'game' %}<label>Platform<select name="platform_id"><option value="">Unspecified</option>
+{% if kind == 'game' %}<label>Platform<select name="platform_id">{{ unassigned(record.platform if record else none) }}
 {% for row in platforms %}<option value="{{ row.id }}" {{ 'selected' if (submitted and submitted.get('platform_id') == row.id|string) or (not submitted and record and record.platform_id == row.id) }}>{{ row.name }}</option>{% endfor %}
 </select></label>{% endif %}
-<label>Format<select name="format_id"><option value="">Unspecified</option>
-{% for row in formats %}{% if row.visible or (record and record.format_id == row.id) %}<option value="{{ row.id }}" {{ 'selected' if (submitted and submitted.get('format_id') == row.id|string) or (not submitted and record and record.format_id == row.id) }}>{{ row.name }}</option>{% endif %}{% endfor %}
+<label>Format<select name="format_id">{{ unassigned(record.format if record else none) }}
+{% for row in formats %}<option value="{{ row.id }}" {{ 'selected' if (submitted and submitted.get('format_id') == row.id|string) or (not submitted and record and record.format_id == row.id) }}>{{ row.name }}</option>{% endfor %}
 </select></label>
+{% endmacro %}
+
+
+{% macro app_footer() %}
+<footer class="footer">
+  <a href="{{ url_for('main.about') }}">About and credits</a>
+  <form action="{{ url_for('main.exit_app') }}" method="post">{{ csrf() }}<button class="quiet">Exit Shelfspace</button></form>
+</footer>
 {% endmacro %}

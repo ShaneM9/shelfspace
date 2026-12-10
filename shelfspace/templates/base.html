@@ -10,7 +10,7 @@
 <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body class="{{ 'no-motion' if not prefs.motion }}" style="--accent:{{ prefs.accent }}">
-{% from "_components.html" import icon %}
+{% from "_components.html" import icon, app_footer with context %}
 <header class="topbar">
   <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static',filename='logo.svg') }}" alt="" width="39" height="39"><strong>Shelfspace</strong></a>
   <nav aria-label="Main navigation">
@@ -26,13 +26,16 @@
   {% endblock %}
   {% block content %}{% endblock %}
 </main>
-<footer class="footer">
-  <a href="{{ url_for('main.about') }}">About and credits</a>
-  <form action="{{ url_for('main.exit_app') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="quiet">Exit Shelfspace</button></form>
-</footer>
+{% block footer %}{{ app_footer() }}{% endblock %}
 <dialog id="app-dialog" aria-label="Shelfspace" class="dialog">
-  <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
-  <div id="dialog-content" aria-live="polite"></div>
+  <div class="dialog-surface">
+    <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
+    <div id="dialog-content" aria-live="polite"></div>
+  </div>
+  <nav class="item-neighbours" aria-label="Browse titles" data-item-neighbours hidden>
+    <button type="button" class="glass-control" data-item-step="-1" aria-label="Previous title">&lsaquo;</button>
+    <button type="button" class="glass-control" data-item-step="1" aria-label="Next title">&rsaquo;</button>
+  </nav>
 </dialog>
 <dialog id="provider-dialog" aria-labelledby="provider-heading" class="dialog provider-dialog">
   <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>

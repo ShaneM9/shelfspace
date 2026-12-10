@@ -3,6 +3,9 @@
 <div class="modal-body" data-dialog-title="Search collection">
 <h1>Search collection</h1>
 <label>Title or list name<input type="search" value="{{ initial }}" placeholder="Search Shelfspace" data-global-search autofocus></label>
+<nav class="alphabet-filter" aria-label="Filter titles by first letter">
+{% for key in [''] + alphabet|list %}<button type="button" class="quiet" data-search-letter="{{ key }}" aria-pressed="{{ 'false' if key else 'true' }}">{{ key or 'All' }}</button>{% endfor %}
+</nav>
 <div class="local-results" data-search-results aria-live="polite"></div>
 </div>
 {% endblock %}

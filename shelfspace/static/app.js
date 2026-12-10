@@ -1,5 +1,7 @@
 const dialog = document.querySelector("#app-dialog");
 const dialogContent = document.querySelector("#dialog-content");
+const dialogSurface = dialog.querySelector(".dialog-surface");
+const itemNavigation = dialog.querySelector("[data-item-neighbours]");
 const providerDialog = document.querySelector("#provider-dialog");
 const providerForm = document.querySelector("#provider-form");
 const providerResults = document.querySelector("#provider-results");
@@ -14,12 +16,25 @@ let dialogTrigger;
 let searchTimer;
 let pendingSearch;
 let libraryChanged = false;
+let browseSequence;
+const formBaselines = new WeakMap();
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
   if (text) element.textContent = text;
   return element;
+}
+
+function rememberForms(scope) {
+  for (const form of scope.querySelectorAll("form[data-dirty]")) {
+    if (!formBaselines.has(form)) formBaselines.set(form, formValues(form));
+  }
+}
+
+function formValues(form) {
+  return JSON.stringify(Array.from(new FormData(form), ([name, value]) =>
+    [name, value instanceof File ? (value.name ? [value.name, value.size, value.lastModified] : null) : value]));
 }
 
 function confirmDiscard(scope) {
@@ -75,6 +90,7 @@ function initializeProviderPanels(scope) {
 
 function initialize(scope) {
   enhanceNumberFields(scope);
+  rememberForms(scope);
   initializeProviderPanels(scope);
   const media = scope.querySelector("[data-media-type]");
   if (media) {
@@ -86,13 +102,47 @@ function initialize(scope) {
   if (search?.value) localSearch(search);
 }
 
+function itemId(url) {
+  return Number(new URL(url, window.location.href).pathname.match(/^\/item\/(\d+)$/)?.[1]);
+}
+
+function captureBrowseSequence(link) {
+  const shelf = link.closest("[data-browse-url]");
+  const group = shelf || link.closest("[data-search-results], .shelf-row");
+  const local = group ? Array.from(group.querySelectorAll("[data-browse-item]"),
+    entry => Number(entry.dataset.browseItem)) : [];
+  if (!shelf) return Promise.resolve(local);
+  return fetch(shelf.dataset.browseUrl)
+    .then(response => response.ok ? response.json() : { ids: local })
+    .then(data => data.ids)
+    .catch(() => local);
+}
+
+async function updateItemNavigation(body) {
+  itemNavigation.hidden = true;
+  if (!body?.dataset.itemId || !browseSequence) return;
+  const ids = await browseSequence;
+  if (!body.isConnected) return;
+  const position = ids.indexOf(Number(body.dataset.itemId));
+  if (position < 0) return;
+  itemNavigation.hidden = ids.length < 2;
+  for (const button of itemNavigation.querySelectorAll("[data-item-step]")) {
+    const next = ids[position + Number(button.dataset.itemStep)];
+    button.disabled = !next;
+    button.onclick = next ? () => visitDialog("/item/" + next) : null;
+  }
+}
+
 function visitDialog(url, trigger, form) {
   if (!form && dialog.open && !confirmDiscard(dialogContent)) return;
+  if (trigger?.matches("[data-browse-item]")) browseSequence = captureBrowseSequence(trigger);
+  else if (!dialog.open && !itemId(url)) browseSequence = null;
   if (!dialog.open) {
     dialogTrigger = trigger;
     dialogContent.replaceChildren(node("p", "notice", "Loading…"));
     dialog.showModal();
   }
+  itemNavigation.hidden = true;
   pendingPage?.abort();
   const controller = new AbortController();
   pendingPage = controller;
@@ -114,8 +164,9 @@ function visitDialog(url, trigger, form) {
     if (form && response.redirected) libraryChanged = true;
     dialogContent.replaceChildren(...main.children);
     dialog.setAttribute("aria-label", body?.dataset.dialogTitle || "Shelfspace");
-    dialog.scrollTop = 0;
+    dialogSurface.scrollTop = 0;
     initialize(dialogContent);
+    updateItemNavigation(body);
     const focusTarget = dialogContent.querySelector("[autofocus], h1") || dialog.querySelector("[data-close]");
     if (focusTarget.tagName === "H1") focusTarget.tabIndex = -1;
     focusTarget.focus();
@@ -131,6 +182,7 @@ dialog.addEventListener("close", () => {
   pendingSearch?.abort();
   dialogTrigger?.focus();
   dialogContent.replaceChildren();
+  browseSequence = null;
   if (libraryChanged) {
     libraryChanged = false;
     if (window.location.pathname.startsWith("/item/")) window.location.reload();
@@ -161,6 +213,21 @@ async function refreshLibrary() {
 dialog.addEventListener("cancel", event => {
   if (!confirmDiscard(dialogContent)) event.preventDefault();
 });
+for (const surface of [dialog, providerDialog]) {
+  let startedOutside = false;
+  function outside(event) {
+    if (surface === dialog) return event.target === dialog;
+    const bounds = surface.getBoundingClientRect();
+    return event.target === surface && (event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom);
+  }
+  surface.addEventListener("pointerdown", event => { startedOutside = outside(event); });
+  surface.addEventListener("click", event => {
+    if (startedOutside && outside(event) && (surface !== dialog || confirmDiscard(dialogContent))) surface.close();
+    startedOutside = false;
+  });
+}
+
 providerDialog.addEventListener("close", () => {
   pendingProvider?.abort();
   providerTrigger?.focus();
@@ -169,14 +236,15 @@ providerDialog.addEventListener("close", () => {
 function localSearch(input) {
   const output = input.closest(".modal-body").querySelector("[data-search-results]");
   const term = input.value.trim();
+  const letter = input.closest(".modal-body").querySelector("[data-search-letter][aria-pressed=true]")?.dataset.searchLetter || "";
   pendingSearch?.abort();
-  if (!term) {
+  if (!term && !letter) {
     output.replaceChildren();
     return;
   }
   const controller = new AbortController();
   pendingSearch = controller;
-  fetch("/api/search?" + new URLSearchParams({ q: term }), { signal: controller.signal })
+  fetch("/api/search?" + new URLSearchParams({ q: term, letter }), { signal: controller.signal })
     .then(response => {
       if (!response.ok) throw new Error("Search failed");
       return response.json();
@@ -187,7 +255,10 @@ function localSearch(input) {
         for (const item of items) {
           const link = node("a", "local-result");
           link.href = item.url;
-          if (item.url.startsWith("/item/")) link.dataset.modal = "";
+          if (itemId(item.url)) {
+            link.dataset.modal = "";
+            link.dataset.browseItem = itemId(item.url);
+          }
           if (item.image) {
             const image = node("img");
             image.src = item.image;
@@ -314,6 +385,22 @@ providerChoose.addEventListener("click", () => {
 });
 
 document.addEventListener("click", event => {
+  const shelfLetter = event.target.closest("[data-shelf-letter]");
+  if (shelfLetter && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    const form = shelfLetter.closest("form");
+    form.elements.letter.value = shelfLetter.dataset.shelfLetter;
+    form.requestSubmit();
+    return;
+  }
+  const searchLetter = event.target.closest("[data-search-letter]");
+  if (searchLetter) {
+    for (const button of searchLetter.parentElement.querySelectorAll("[data-search-letter]")) {
+      button.setAttribute("aria-pressed", button === searchLetter ? "true" : "false");
+    }
+    localSearch(searchLetter.closest(".modal-body").querySelector("[data-global-search]"));
+    return;
+  }
   const dismiss = event.target.closest("[data-dismiss-settings-notice]");
   if (dismiss) {
     const notices = dismiss.closest(".settings-notices");
@@ -356,7 +443,7 @@ document.addEventListener("submit", event => {
 document.addEventListener("input", event => {
   const input = event.target;
   const form = input.closest("form[data-dirty]");
-  if (form) form.dataset.changed = "";
+  if (form) form.toggleAttribute("data-changed", formValues(form) !== formBaselines.get(form));
   if (input.matches("[data-global-search]")) {
     window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(() => localSearch(input), 220);
@@ -368,6 +455,21 @@ document.addEventListener("input", event => {
     form.querySelector("[data-selected-result]").textContent = "";
     form.querySelector("[data-add-submit]").textContent = "Save manually";
   }
+});
+
+document.addEventListener("focusout", event => {
+  const input = event.target;
+  if (!input.matches('[data-page-controls] [name="page"]')) return;
+  const page = Math.min(Number(input.max), Math.max(1, Math.trunc(input.valueAsNumber || Number(input.defaultValue))));
+  input.value = page;
+  if (input.value !== input.defaultValue) input.form.requestSubmit();
+});
+
+document.addEventListener("change", event => {
+  const select = event.target;
+  if (!select.matches('[data-page-controls] [name="per_page"]')) return;
+  select.form.elements.page.value = "1";
+  select.form.requestSubmit();
 });
 
 window.addEventListener("beforeunload", event => {

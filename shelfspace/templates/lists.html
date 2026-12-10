@@ -3,6 +3,9 @@
 {% block title %}My Lists · Shelfspace{% endblock %}
 {% block content %}
 <div class="page-heading"><div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>My Lists</h1></div><a href="{{ url_for('main.list_edit') }}" class="button" data-modal>＋ New list</a></div>
+<nav class="favourite-lists" aria-label="Favourites">
+{% for kind, name in favourites.items() %}<a class="button secondary" href="{{ url_for('main.favourite_list',kind=kind) }}">{{ ui.icon(kind) }} {{ name }}</a>{% endfor %}
+</nav>
 {% if lists %}<div class="shelf-row">{% for record in lists %}{{ ui.list_case(record) }}{% endfor %}</div>
 {% else %}<div class="empty"><span>{{ ui.icon('lists') }}</span><h2>Make a shelf of your own</h2><p>Put games, movies and TV together in a custom list.</p><a href="{{ url_for('main.list_edit') }}" class="button secondary" data-modal>Create a list</a></div>{% endif %}
 {% endblock %}

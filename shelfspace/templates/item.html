@@ -2,17 +2,27 @@
 {% import "_components.html" as ui with context %}
 {% block title %}{{ item.title.title }} · Shelfspace{% endblock %}
 {% block content %}
-<div class="modal-body item-body" data-dialog-title="{{ item.title.title }}">
+{% if not request.headers.get("X-Shelfspace-Dialog") %}
+<div class="page-heading"><a class="crumb" href="{{ url_for('main.home') }}">&larr; Home</a></div>
+{% endif %}
+<div class="modal-body item-body" data-dialog-title="{{ item.title.title }}" data-item-id="{{ item.id }}">
+<div class="item-controls">
+  <form action="{{ url_for('main.favourite_item',item_id=item.id) }}" method="post">
+    {{ ui.csrf() }}
+    <input type="hidden" name="favourite" value="{{ 'no' if item.favourite else 'yes' }}">
+    <button type="submit" class="glass-control favourite-heart" aria-label="Favourite" aria-pressed="{{ 'true' if item.favourite else 'false' }}" title="{{ 'Remove from favourites' if item.favourite else 'Add to favourites' }}">{{ '♥' if item.favourite else '♡' }}</button>
+  </form>
+</div>
 {% if item.title.gallery %}{% for link in item.title.gallery if link.asset.role=='backdrop' %}<img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=link.asset_id) }}" alt="">{% endfor %}{% endif %}
 <div class="item-top">
 <div>
-<span class="case-cover detail-cover tone-{{ kind }} hue-{{ item.title_id % 6 }}" style="--case-ratio:{{ item.ratio }}">
+<span class="case-cover detail-cover tone-{{ kind }} hue-{{ item.title_id % 6 }}" style="--case-ratio:{{ item.native_artwork_ratio(prefs) or item.ratio }}">
 {% if item.front %}<img src="{{ url_for('main.artwork',asset_id=item.front.id) }}" alt="{{ item.title.title }} cover">{% else %}<span class="case-placeholder">{{ ui.icon(kind) }}<strong>{{ item.title.title }}</strong></span>{% endif %}
 </span></div>
 <div>
 <a class="crumb" href="{{ url_for('main.collection',status=status,kind=kind) }}">{{ 'Wishlist' if status=='wishlist' else 'Collection' }} / {{ types[kind] }}</a>
 <h1>{{ item.title.title }}</h1>
-<p class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform else none,item.format.name if item.format else none,item.edition]|reject('none')|join(' · ') }}{% if item.favourite %} · ♥ Favourite{% endif %}</p>
+<p class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform and item.platform.visible else none,item.format.name if item.format and item.format.visible else none,item.edition]|reject('none')|join(' · ') }}</p>
 {% if item.title.original_title and item.title.original_title != item.title.title %}<p class="muted">{{ item.title.original_title }}</p>{% endif %}
 {% if item.title.description %}<p class="description">{{ item.title.description }}</p>{% endif %}
 {% if item.title.genres %}<p class="muted">{{ item.title.genres|map(attribute='name')|join(' · ') }}</p>{% endif %}

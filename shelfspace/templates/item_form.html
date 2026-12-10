@@ -60,7 +60,6 @@
 {{ ui.field('tv_selection','Season, episode or special details','text',item.television.selection if item.television else '') }}
 {% endif %}
 <label>Progress<select name="progress"><option value="">Unspecified</option>{% for option in (['Unplayed','In progress','Completed','Abandoned'] if kind=='game' else ['Unwatched','Watching','Watched']) %}<option {{ 'selected' if item.progress==option }}>{{ option }}</option>{% endfor %}</select></label>
-<label>Favourite<select name="favourite"><option value="no">No</option><option value="yes" {{ 'selected' if item.favourite }}>Yes</option></select></label>
 </div>
 <div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Save changes</button></div>
 {% endif %}

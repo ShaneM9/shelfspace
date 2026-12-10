@@ -3,7 +3,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import joinedload
 
 from .models import (Company, Credit, Format, GameDetails, Genre, Item, MediaCompany, MovieDetails,
@@ -179,7 +179,12 @@ def apply_ownership(item, data):
     for name, model in (("platform", Platform), ("format", Format)):
         if f"{name}_id" in data:
             selected = scalar(data[f"{name}_id"], "number")
+            current = getattr(item, name)
+            if not data[f"{name}_id"] and current is not None and not current.visible:
+                continue
             record = db.session.get(model, selected) if selected else None
+            if record is not None and not record.visible:
+                raise ValueError(f"Select a visible {name}.")
             if selected and record is None:
                 raise ValueError(f"Select a valid {name}.")
             if name == "platform" and item.title.media_type != "game":
@@ -193,7 +198,7 @@ def apply_ownership(item, data):
             raise ValueError("Enter a three-letter currency code.")
         if value:
             setattr(item, field, value.upper())
-    for field in ("is_complete_in_box", "includes_manual", "favourite"):
+    for field in ("is_complete_in_box", "includes_manual"):
         if field in data:
             setattr(item, field, {"yes": True, "no": False}.get(data[field]))
     if "progress" in data:
@@ -227,7 +232,14 @@ def title_match(query):
     return or_(Title.title.icontains(query, autoescape=True), Title.original_title.icontains(query, autoescape=True))
 
 
-def order_items(query, key):
+def title_sort_key(ignore_article):
+    title = func.ltrim(Title.title)
+    if ignore_article:
+        title = case((func.lower(func.substr(title, 1, 4)) == "the ", func.ltrim(func.substr(title, 5))), else_=title)
+    return title.collate("NOCASE")
+
+
+def order_items(query, key, ignore_article=True):
     genre = (select(func.min(Genre.name)).select_from(Title.genres.property.secondary)
              .join(Genre).where(Title.genres.property.secondary.c.title_id == Title.id)
              .correlate(Title).scalar_subquery())
@@ -239,4 +251,4 @@ def order_items(query, key):
              "format": format_name.asc().nulls_last(), "genre": genre.asc().nulls_last()}
     if key in order:
         query = query.order_by(order[key])
-    return query.order_by(Title.title.asc(), Item.id.asc())
+    return query.order_by(title_sort_key(ignore_article).asc(), Item.id.asc())

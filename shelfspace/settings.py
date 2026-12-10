@@ -18,7 +18,7 @@ from .models import Artwork, Format, Item, Platform, Setting, Title, TitleArtwor
 from .providers import CREDENTIALS, ProviderError, credentials
 from .provider_info import DEFAULT_ORDERS, PROVIDERS, ordered
 from .libretro import PLATFORMS as LIBRETRO_PLATFORMS
-from .routes import all_rows, bp, get, locked
+from .routes import all_rows, bp, get, locked, visible_choices
 
 OPTIONS = {
     "startup": ("Default startup page", {"home": "Home", "game": "Games", "movie": "Movies", "tv": "TV",
@@ -28,6 +28,7 @@ OPTIONS = {
     "cover_size": ("Cover size", {"small": "Small", "medium": "Medium", "large": "Large"}),
 }
 TOGGLES = {
+    "ignore_title_article": "Ignore leading The when sorting titles",
     "confirm": "Confirm destructive actions", "motion": "Enable animations", "shelf_edges": "Show shelf edges",
     "labels": "Show title labels", "ratings": "Show personal ratings", "formats": "Show platform and format labels",
     "hide_empty": "Hide empty platforms", "list_ownership": "Show wishlist indicators in lists", "high_res": "Store high-resolution covers",
@@ -70,7 +71,7 @@ def settings():
     return render_template("settings.html", platforms=all_rows(Platform, Platform.position, Platform.name),
                            formats=all_rows(Format, Format.name), options=OPTIONS, toggles=TOGGLES,
                            providers=PROVIDERS, usage={row.provider: row for row in all_rows(Usage)},
-                           catalogue=catalogue, libretro_platforms=LIBRETRO_PLATFORMS,
+                           catalogue=catalogue, libretro_platforms=libretro_platform_choices(),
                            orders={kind: ordered(kind, preferences()) for kind in DEFAULT_ORDERS},
                            status=status, data_directory=current_app.config["DATA_DIR"], sizes=sizes())
 
@@ -134,6 +135,17 @@ def provider_settings(provider):
     return redirect(url_for("main.settings", _anchor="integrations"))
 
 
+@bp.post("/settings/provider/<provider>/artwork")
+@locked
+def provider_artwork_settings(provider):
+    if provider not in {"igdb", "tmdb"}:
+        return redirect(url_for("main.settings", _anchor="integrations"))
+    set_pref(f"{provider}_native_artwork", "native_artwork" in request.form)
+    db.session.commit()
+    flash("Artwork settings saved.")
+    return redirect(url_for("main.settings", _anchor="integrations"))
+
+
 @bp.post("/settings/provider-order")
 @locked
 def provider_order():
@@ -146,12 +158,19 @@ def provider_order():
     return redirect(url_for("main.settings", _anchor="integrations"))
 
 
+def libretro_platform_choices():
+    return [row.name for row in visible_choices(Platform, Platform.name) if row.name in LIBRETRO_PLATFORMS]
+
+
 @bp.post("/settings/libretro-catalogue")
 @locked
 def libretro_catalogue():
     service = current_app.extensions["providers"]
     try:
-        service.adapters["libretro"].refresh(request.form.get("platform", ""))
+        platform = request.form.get("platform", "")
+        if platform not in libretro_platform_choices():
+            raise ValueError("Select a visible Libretro platform.")
+        service.adapters["libretro"].refresh(platform)
         service.clear()
         flash("Libretro catalogue is up to date.")
     except ValueError as exc:

@@ -59,6 +59,10 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url)
             expect(page.locator(".blade")).to_have_count(5)
+            page.goto(url + "/about")
+            assert abs(page.locator("footer").bounding_box()["y"] + page.locator("footer").bounding_box()["height"]
+                       - page.evaluate("window.innerHeight")) < 1
+            page.goto(url)
             initial_width = page.locator(".blade").first.bounding_box()["width"]
             page.locator(".blade").first.hover()
             page.wait_for_timeout(350)
@@ -99,6 +103,9 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             dialog = page.locator("#app-dialog")
             expect(dialog).to_be_visible()
             dialog.get_by_label("Title", exact=True).fill("Night Transit")
+            page.once("dialog", lambda prompt: prompt.dismiss())
+            page.mouse.click(3, 3)
+            expect(dialog).to_be_visible()
             platform = dialog.get_by_label("Platform")
             platform.select_option(label="Sega Dreamcast")
             platform.hover()
@@ -165,6 +172,67 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.keyboard.press("Escape")
             page.get_by_role("link", name="Games").first.click()
             expect(page.get_by_role("link", name="Night Transit")).to_be_visible()
+            csrf = page.locator('meta[name="csrf-token"]').get_attribute("content")
+            response = page.request.post(url + "/item/new", form={"csrf": csrf, "title": "The Zenith", "kind": "game"})
+            assert response.ok
+            page.reload()
+            page.get_by_role("link", name="Night Transit").click()
+            expect(dialog.get_by_role("heading", name="Night Transit")).to_be_visible()
+            assert page.locator("html").evaluate("element => getComputedStyle(element).overflowY") == "hidden"
+            next_title = dialog.get_by_role("button", name="Next title")
+            previous_title = dialog.get_by_role("button", name="Previous title")
+            panel_box = dialog.locator(".dialog-surface").bounding_box()
+            next_box = next_title.bounding_box()
+            previous_box = previous_title.bounding_box()
+            assert next_box["x"] >= panel_box["x"] + panel_box["width"]
+            assert previous_box["x"] + previous_box["width"] <= panel_box["x"]
+            assert abs(next_box["y"] + next_box["height"] / 2 - (panel_box["y"] + panel_box["height"] / 2)) < 1
+            next_title.click()
+            expect(dialog.get_by_role("heading", name="The Zenith")).to_be_visible()
+            dialog.get_by_role("button", name="Favourite").click()
+            expect(dialog.get_by_role("button", name="Favourite")).to_have_attribute("aria-pressed", "true")
+            dialog.get_by_role("button", name="Previous title").click()
+            expect(dialog.get_by_role("heading", name="Night Transit")).to_be_visible()
+            page.mouse.click(3, 3)
+            expect(dialog).not_to_be_visible()
+            page.goto(url + "/lists/favourites/game")
+            expect(page.get_by_role("link", name="The Zenith")).to_be_visible()
+            for index in range(13):
+                response = page.request.post(url + "/item/new", form={
+                    "csrf": csrf, "title": f"Page Film {index:02}", "kind": "movie",
+                })
+                assert response.ok
+            page.goto(url + "/collection/owned/movie")
+            page.get_by_label("Rows per page").select_option("12")
+            expect(page.locator("[data-browse-item]")).to_have_count(12)
+            page.set_viewport_size({"width": 1280, "height": 580})
+            page.evaluate("window.scrollTo(0, 0)")
+            footer_box = page.locator("footer").bounding_box()
+            pagination = page.get_by_role("navigation", name="Collection pages")
+            assert abs(footer_box["y"] + footer_box["height"] - 580) < 1
+            assert pagination.bounding_box()["y"] < footer_box["y"]
+            page.evaluate("window.scrollTo(0, 400)")
+            expect(pagination).to_be_in_viewport(ratio=1)
+            assert abs(page.locator("footer").bounding_box()["y"] - footer_box["y"]) < 1
+            page.set_viewport_size({"width": 1920, "height": 900})
+            page_field = page.get_by_role("spinbutton", name="Page number")
+            expect(page_field).to_have_css("appearance", "textfield")
+            assert len({arrow["width"] for arrow in page.locator(".page-arrow").evaluate_all(
+                "buttons => buttons.map(button => button.getBoundingClientRect().toJSON())"
+            )}) == 1
+            page_field.fill("2")
+            page_field.press("Tab")
+            expect(page.get_by_role("link", name="Page Film 12")).to_be_visible()
+            expect(page.locator("[data-browse-item]")).to_have_count(1)
+            page.get_by_role("link", name="First page").click()
+            expect(page.locator("[data-browse-item]")).to_have_count(12)
+            page.get_by_role("link", name="Page Film 11").click()
+            dialog.get_by_role("button", name="Next title").click()
+            expect(dialog.get_by_role("heading", name="Page Film 12")).to_be_visible()
+            page.keyboard.press("Escape")
+            page.goto(url + "/home")
+            page.get_by_role("link", name="Pick a random title").click()
+            expect(page.locator(".page-heading").get_by_role("link", name="Home")).to_be_visible()
             page.get_by_role("link", name="Settings").click()
             with page.expect_download() as download:
                 page.get_by_role("button", name="Create portable backup").click()

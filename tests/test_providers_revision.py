@@ -242,3 +242,57 @@ def test_game_import_reuses_company_for_multiple_roles(app, client, submit, monk
         assert {credit.role for credit in item.title.companies} == {"developer", "publisher"}
         assert len({credit.company_id for credit in item.title.companies}) == 1
         assert db.session.scalar(select(db.func.count(Company.id))) == 1
+
+
+def test_shelf_sort_initial_paging_and_favourites(app, client, submit):
+    zebra = add(submit, "The Zebra")
+    apple = add(submit, "The Apple")
+    numbered = add(submit, "2 Fast")
+    for i in range(12):
+        add(submit, f"Middle {i:02}")
+    shelf = "/collection/owned/movie"
+    url = shelf + "?per_page=12"
+    first_page = client.get(url).data
+    assert b"of 2" in first_page and b"The Apple" in first_page and b"The Zebra" not in first_page
+    assert b"The Zebra" in client.get(url + "&page=999").data
+    assert client.get(url + "&browse_ids=1").json["ids"][:2] == [identifier(numbered), identifier(apple)]
+    assert client.get(shelf + "?letter=a&browse_ids=1").json["ids"] == [identifier(apple)]
+    assert client.get(shelf + "?letter=%23&browse_ids=1").json["ids"] == [identifier(numbered)]
+    assert client.get("/api/search?letter=Z").json["Movies"][0]["title"] == "The Zebra"
+    enable(app, ignore_title_article=False)
+    assert client.get(shelf + "?letter=A&browse_ids=1").json["ids"] == []
+    submit(zebra + "/favourite", {"favourite": "yes"})
+    assert client.get("/lists/favourites/movie?browse_ids=1").json["ids"] == [identifier(zebra)]
+    assert client.get("/lists/favourites/game?browse_ids=1").json["ids"] == []
+    submit(zebra + "/favourite", {"favourite": "no"})
+    assert client.get("/lists/favourites/movie?browse_ids=1").json["ids"] == []
+
+
+def test_hidden_choices_and_cover_preferences(app, client, submit):
+    from shelfspace.models import Format, Platform
+
+    with app.app_context():
+        platform = db.session.scalar(select(Platform).where(Platform.name == "NES"))
+        media_format = db.session.scalar(select(Format).where(Format.name == "DVD"))
+        platform_id, format_id = platform.id, media_format.id
+    game = add(submit, "Hidden Platform Game", "game", platform_id=platform_id)
+    movie = add(submit, "Hidden Format Film", format_id=format_id)
+    with app.app_context():
+        db.session.get(Platform, platform_id).visible = False
+        db.session.get(Format, format_id).visible = False
+        db.session.commit()
+    platform_option = f'<option value="{platform_id}"'.encode()
+    assert not re.search(platform_option + rb'[^>]*>NES</option>', client.get("/item/new").data)
+    assert b">DVD</option>" not in client.get(movie + "/edit").data
+    assert b"Hidden Platform Game" not in client.get("/home").data
+    assert client.get("/api/search?q=Hidden").json == {}
+    submit(movie + "/edit", {"format_id": "", "notes": "Keep this edition"})
+    with app.app_context():
+        assert db.session.get(Item, identifier(movie)).format_id == format_id
+    submit(game + "/edit", {"platform_id": "0", "notes": "Platform removed"})
+    with app.app_context():
+        assert db.session.get(Item, identifier(game)).platform_id is None
+    assert b"Keep current assignment" in client.get(movie + "/edit").data
+    assert submit("/settings/provider/igdb/artwork", {}).status_code == 302
+    with app.app_context():
+        assert db.session.get(Setting, "igdb_native_artwork").value is False

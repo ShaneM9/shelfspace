@@ -181,11 +181,17 @@ class Item(db.Model):
 
     @property
     def preview(self):
-        return self.thumbnail or self.title.thumbnail or self.cover or self.title.cover
+        return (self.thumbnail or self.cover) if self.cover else self.title.thumbnail or self.title.cover
 
     @property
     def front(self):
         return self.cover or self.title.cover
+
+    def native_artwork_ratio(self, prefs):
+        art = self.front
+        if art and art.width and art.height and prefs.get(f"{art.source}_native_artwork"):
+            return art.width / art.height
+        return None
 
     @property
     def ratio(self):

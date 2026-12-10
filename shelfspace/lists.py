@@ -2,6 +2,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func, select
 
 from . import preferences
+from .config import FAVOURITES
 from .images import cleanup, store
 from .models import CustomList, Item, Membership, db, now
 from .routes import all_rows, bp, display_shelf, get, item_url, locked
@@ -17,7 +18,15 @@ def named_list(name):
 
 @bp.get("/lists")
 def lists():
-    return render_template("lists.html", lists=all_rows(CustomList, CustomList.position, CustomList.name))
+    return render_template("lists.html", lists=all_rows(CustomList, CustomList.position, CustomList.name),
+                           favourites=FAVOURITES)
+
+
+@bp.get("/lists/favourites/<kind>")
+def favourite_list(kind):
+    if kind not in FAVOURITES:
+        abort(404)
+    return display_shelf(favourites_kind=kind)
 
 
 @bp.get("/lists/<int:list_id>")
