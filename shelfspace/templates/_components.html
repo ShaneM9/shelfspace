@@ -18,9 +18,11 @@
 
 {% macro blades(values) %}
 <nav class="blades" aria-label="Browse categories">
-{% for kind, label, count, link, asset in values %}
+{% for kind, label, count, link, assets in values %}
 <a href="{{ link }}" class="blade tone-{{ kind }}">
-  {% if asset %}<img class="blade-art" src="{{ url_for('main.artwork',asset_id=asset) }}" alt="">{% endif %}
+  {% if assets|length > 1 %}<span class="blade-collage" aria-hidden="true">
+  {% for asset in assets %}<img src="{{ url_for('main.artwork',asset_id=asset) }}" alt="" decoding="async">{% endfor %}
+  </span>{% elif assets %}<img class="blade-art" src="{{ url_for('main.artwork',asset_id=assets[0]) }}" alt="">{% endif %}
   <span class="blade-mark">{{ icon(kind) }}</span>
   <span class="blade-label"><strong>{{ label }}</strong><small>{{ count }} {{ 'list' if kind == 'lists' else 'item' }}{{ '' if count == 1 else 's' }}</small></span>
 </a>
@@ -28,16 +30,17 @@
 </nav>
 {% endmacro %}
 
-{% macro case(record, show_ownership=false) %}
+{% macro case(record, show_ownership=false, show_progress=false) %}
 <a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if record.edition %}, {{ record.edition }}{% endif %}">
   <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}" style="--case-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }};{% if record.native_artwork_ratio(prefs) %}--grid-case-ratio:{{ record.native_artwork_ratio(prefs) }}{% endif %}">
   {% if record.preview %}<img src="{{ url_for('main.artwork',asset_id=record.preview.id) }}" loading="lazy" decoding="async" alt="">
   {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong>{% if record.title.release_year %}<small>{{ record.title.release_year }}</small>{% endif %}</span>{% endif %}
   {% if show_ownership and record.ownership_status == 'wishlist' %}<span class="case-status">Wishlist</span>{% endif %}
   </span>
-  {% if prefs.labels %}<span class="case-title">{{ record.title.title }}</span>{% endif %}
-  {% if prefs.formats %}<small class="case-detail">{{ record.platform.name if record.platform else record.format.name if record.format else '' }}{% if record.edition %} · {{ record.edition }}{% endif %}</small>{% endif %}
+  {% if prefs.labels or show_progress %}<span class="case-title">{{ record.title.title }}</span>{% endif %}
+  {% if prefs.formats or show_progress %}<small class="case-detail">{{ record.platform.name if record.platform else record.format.name if record.format else types[record.title.media_type] if show_progress else '' }}{% if record.edition %} · {{ record.edition }}{% endif %}</small>{% endif %}
   {% if prefs.ratings and record.personal_rating is not none %}<small class="case-detail stars">★ {{ record.personal_rating }} / 5</small>{% endif %}
+  {{ consumption(record, show_progress) }}
 </a>
 {% endmacro %}
 
@@ -81,4 +84,23 @@
   <a href="{{ url_for('main.about') }}">About and credits</a>
   <form action="{{ url_for('main.exit_app') }}" method="post">{{ csrf() }}<button class="quiet">Exit Shelfspace</button></form>
 </footer>
+{% endmacro %}
+
+
+{% macro progress_select(options, current) %}
+<select name="progress"><option value="">Unspecified</option>
+{% if current and current not in options %}<option selected>{{ current }}</option>{% endif %}
+{% for option in options %}<option {{ 'selected' if current==option }}>{{ option }}</option>{% endfor %}
+</select>
+{% endmacro %}
+
+{% macro consumption(record, force=false) %}
+{% set mode = 'both' if force else prefs.progress_indicators %}
+{% set tone = 'done' if record.progress in ['Completed','Watched','Up to date'] else 'active' if record.progress in ['Playing','Watching','Replaying','Rewatching'] else 'held' if record.progress=='On hold' else 'neutral' %}
+{% if mode!='hidden' and (record.progress or record.progress_percent is not none) %}
+<span class="case-consumption consumption-{{ tone }}">
+{% if record.progress and (mode in ['both','status'] or record.progress_percent is none) %}<small>{{ record.progress }}</small>{% endif %}
+{% if record.progress_percent is not none and mode in ['both','bar'] %}
+<progress value="{{ record.progress_percent }}" max="100" aria-label="{{ record.progress_percent }}% manual progress"></progress>{% endif %}
+</span>{% endif %}
 {% endmacro %}

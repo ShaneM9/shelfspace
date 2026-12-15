@@ -40,6 +40,8 @@ SORTS = {"title": "Title", "release": "Release date", "added": "Date added",
          "community": "Community rating", "personal": "Personal rating",
          "format": "Platform / format", "genre": "Genre"}
 
+SORTS.update(progress="Last progress update", completed="Completion date", started="Date started")
+
 
 def scalar(value, kind):
     value = str(value or "").strip() if value != 0 else "0"
@@ -201,8 +203,8 @@ def apply_ownership(item, data):
     for field in ("is_complete_in_box", "includes_manual"):
         if field in data:
             setattr(item, field, {"yes": True, "no": False}.get(data[field]))
-    if "progress" in data:
-        item.progress = scalar(data["progress"], "text")
+    from .progress import save_progress
+    save_progress(item, data)
     if item.title.media_type == "tv" and "tv_scope" in data:
         item.television = item.television or TelevisionOwnership()
         item.television.scope = scalar(data["tv_scope"], "text")
@@ -248,6 +250,9 @@ def order_items(query, key, ignore_article=True):
     order = {"release": Title.release_date.desc().nulls_last(),
              "added": Item.added_at.desc(), "community": rating.desc().nulls_last(),
              "personal": Item.personal_rating.desc().nulls_last(),
+             "progress": Item.progress_updated_at.desc().nulls_last(),
+             "completed": Item.progress_completed_on.desc().nulls_last(),
+             "started": Item.progress_started_on.desc().nulls_last(),
              "format": format_name.asc().nulls_last(), "genre": genre.asc().nulls_last()}
     if key in order:
         query = query.order_by(order[key])

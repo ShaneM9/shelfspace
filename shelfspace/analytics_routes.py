@@ -296,7 +296,7 @@ def analytics_pick():
     item = Analytics().random_pick(request.args.get("media", "all"), request.args.get("pending") == "yes", excluded)
     if item is None:
         return {"item": None}
-    return {"item": title_panel_row(item) | dict(progress=item.progress, description=item.description,
+    return {"item": title_panel_row(item) | dict(progress=item.progress, progress_percent=item.progress_percent, description=item.description,
                 platform=item.platform, runtime=item.runtime,
                 backdrop=url_for("main.artwork", asset_id=item.backdrop or item.cover) if item.backdrop or item.cover else None, genres=sorted(genre.name for genre in item.Title.genres),
                 personal=item.personal, community=item.community)}

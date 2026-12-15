@@ -9,6 +9,10 @@
   <a class="button" href="{{ url_for('main.add_item') }}" data-modal><span aria-hidden="true">+</span> Add item</a>
 </section>
 {{ ui.blades(blades) }}
+{% if in_progress %}<section class="section" aria-labelledby="in-progress-heading">
+<div class="section-heading"><h2 id="in-progress-heading">In Progress</h2><a href="{{ url_for('main.collection',status='owned',kind='progress') }}">View all</a></div>
+<div class="shelf-row home-shelf">{% for record in in_progress %}{{ ui.case(record, show_progress=true) }}{% endfor %}</div>
+</section>{% endif %}
 <section class="section">
 <div class="section-heading"><h2>Recently added</h2>{% if recent %}<a href="{{ url_for('main.random_item') }}">Pick a random title <span aria-hidden="true">↗</span></a>{% endif %}</div>
 {% if recent %}<div class="shelf-row home-shelf">{% for record in recent %}{{ ui.case(record) }}{% endfor %}</div>

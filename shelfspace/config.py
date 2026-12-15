@@ -14,6 +14,7 @@ RATIOS = {"SNES": 1.38, "Nintendo 64": 1.38, "Game Boy": 1, "PlayStation": 1,
           "Sega Dreamcast": 1.08, "Nintendo Switch": .61, "LaserDisc": 1, "VHS": .58}
 DEFAULTS = {
     "ignore_title_article": True, "igdb_native_artwork": True, "tmdb_native_artwork": True,
+    "progress_indicators": "both", "blade_artwork": "collage",
     "startup": "home", "sort": "title", "view": "shelf", "currency": "GBP", "language": "en",
     "confirm": True, "accent": "#8B5CF6", "cover_size": "medium", "motion": True,
     "shelf_edges": True, "labels": True, "ratings": False, "formats": True, "hide_empty": True, "list_ownership": True,

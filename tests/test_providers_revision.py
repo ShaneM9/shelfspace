@@ -3,6 +3,7 @@ import json
 import re
 from zipfile import ZipFile
 
+import pytest
 from sqlalchemy import select
 
 from shelfspace.backups import database_file, migrate_file
@@ -200,13 +201,14 @@ def test_wikidata_filters_media_types_and_commons_licenses(monkeypatch):
     assert len(choices) == 1 and choices[0]["credit"] == "Artist"
 
 
-def test_restore_previous_schema_archive(app, client, submit):
+@pytest.mark.parametrize("schema", ["0004", "0005"])
+def test_restore_previous_schema_archive(app, client, submit, schema):
     entry = add(submit, "Existing entry")
     from sqlite3 import connect
     with app.app_context():
         database_path = database_file()
         legacy = database_path.parent / "old.sqlite3"
-        migrate_file(legacy, "0004")
+        migrate_file(legacy, schema)
         with connect(legacy) as target:
             target.execute("INSERT INTO media_titles(id, media_type, title) VALUES (1, 'movie', 'Existing entry')")
             target.execute("INSERT INTO collection_items(id, title_id, ownership_status, added_at) "
@@ -214,7 +216,7 @@ def test_restore_previous_schema_archive(app, client, submit):
         target.close()
     previous = io.BytesIO()
     with ZipFile(previous, "w") as archive:
-        archive.writestr("manifest.json", json.dumps({"application": "Shelfspace", "schema": "0004", "format": 1, "assets": {}}))
+        archive.writestr("manifest.json", json.dumps({"application": "Shelfspace", "schema": schema, "format": 1, "assets": {}}))
         archive.write(database_path.parent / "old.sqlite3", "shelfspace.sqlite3")
     previous.seek(0)
     add(submit, "Later entry")
@@ -244,28 +246,29 @@ def test_game_import_reuses_company_for_multiple_roles(app, client, submit, monk
         assert db.session.scalar(select(db.func.count(Company.id))) == 1
 
 
-def test_shelf_sort_initial_paging_and_favourites(app, client, submit):
+def test_shelf_sort_initial_batches_and_favourites(app, client, submit):
     zebra = add(submit, "The Zebra")
     apple = add(submit, "The Apple")
     numbered = add(submit, "2 Fast")
     for i in range(12):
         add(submit, f"Middle {i:02}")
     shelf = "/collection/owned/movie"
-    url = shelf + "?per_page=12"
-    first_page = client.get(url).data
-    assert b"of 2" in first_page and b"The Apple" in first_page and b"The Zebra" not in first_page
-    assert b"The Zebra" in client.get(url + "&page=999").data
-    assert client.get(url + "&browse_ids=1").json["ids"][:2] == [identifier(numbered), identifier(apple)]
-    assert client.get(shelf + "?letter=a&browse_ids=1").json["ids"] == [identifier(apple)]
-    assert client.get(shelf + "?letter=%23&browse_ids=1").json["ids"] == [identifier(numbered)]
+
+    def ids(url):
+        return [int(match) for match in re.findall(rb'data-browse-item="(\d+)"', client.get(url).data)]
+
+    assert ids(shelf)[:2] == [identifier(numbered), identifier(apple)]
+    assert ids(shelf + "?fragment=1&offset=12")[-1] == identifier(zebra)
+    assert ids(shelf + "?letter=a") == [identifier(apple)]
+    assert ids(shelf + "?letter=%23") == [identifier(numbered)]
     assert client.get("/api/search?letter=Z").json["Movies"][0]["title"] == "The Zebra"
     enable(app, ignore_title_article=False)
-    assert client.get(shelf + "?letter=A&browse_ids=1").json["ids"] == []
+    assert ids(shelf + "?letter=A") == []
     submit(zebra + "/favourite", {"favourite": "yes"})
-    assert client.get("/lists/favourites/movie?browse_ids=1").json["ids"] == [identifier(zebra)]
-    assert client.get("/lists/favourites/game?browse_ids=1").json["ids"] == []
+    assert ids("/lists/favourites/movie") == [identifier(zebra)]
+    assert ids("/lists/favourites/game") == []
     submit(zebra + "/favourite", {"favourite": "no"})
-    assert client.get("/lists/favourites/movie?browse_ids=1").json["ids"] == []
+    assert ids("/lists/favourites/movie") == []
 
 
 def test_hidden_choices_and_cover_preferences(app, client, submit):

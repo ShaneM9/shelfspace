@@ -181,7 +181,9 @@
       link.className = "picker-title";
       link.dataset.modal = "";
       const copy = element("div");
-      const meta = [item.media, item.year, item.platform, item.progress,
+      const progress = [item.progress, item.progress_percent === null ? null : item.progress_percent + "% manual progress"]
+        .filter(Boolean).join(" / ");
+      const meta = [item.media, item.year, item.platform, progress,
         item.runtime ? item.runtime + " min" : null].filter(Boolean);
       copy.append(link, element("p", meta.join(" / ")));
       if (item.genres.length) copy.append(element("p", item.genres.join(", ")));

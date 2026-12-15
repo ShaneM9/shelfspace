@@ -21,6 +21,10 @@ from .libretro import PLATFORMS as LIBRETRO_PLATFORMS
 from .routes import all_rows, bp, get, locked, visible_choices
 
 OPTIONS = {
+    "progress_indicators": ("Shelf progress indicators", {"both": "Status and progress", "status": "Status only",
+                                                           "bar": "Progress only", "hidden": "Hidden"}),
+    "blade_artwork": ("Homepage blade artwork", {"collage": "Artwork collages", "static": "Single cover",
+                                                "minimal": "Minimal"}),
     "startup": ("Default startup page", {"home": "Home", "game": "Games", "movie": "Movies", "tv": "TV",
                                         "wishlist": "Wishlist", "lists": "My Lists"}),
     "sort": ("Default sort order", SORTS),

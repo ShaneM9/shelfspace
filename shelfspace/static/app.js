@@ -88,7 +88,34 @@ function initializeProviderPanels(scope) {
   }
 }
 
+function initializeOverview(scope) {
+  const overview = scope.querySelector("[data-overview]");
+  if (!overview || overview.dataset.ready) return;
+  overview.dataset.ready = "true";
+  const description = overview.querySelector("[data-description]");
+  const toggle = overview.querySelector("[data-description-toggle]");
+  function update() {
+    if (toggle.getAttribute("aria-expanded") === "false") {
+      toggle.hidden = description.scrollHeight <= description.clientHeight + 1;
+    }
+  }
+  toggle.addEventListener("click", () => {
+    const expanded = toggle.getAttribute("aria-expanded") === "false";
+    toggle.setAttribute("aria-expanded", String(expanded));
+    description.classList.toggle("expanded", expanded);
+    toggle.textContent = expanded ? "Show Less" : "Read More";
+    if (!expanded) update();
+  });
+  update();
+  const observer = new ResizeObserver(() => {
+    if (!overview.isConnected) observer.disconnect();
+    else update();
+  });
+  observer.observe(description);
+}
+
 function initialize(scope) {
+  initializeOverview(scope);
   enhanceNumberFields(scope);
   rememberForms(scope);
   initializeProviderPanels(scope);
@@ -107,23 +134,25 @@ function itemId(url) {
 }
 
 function captureBrowseSequence(link) {
-  const shelf = link.closest("[data-browse-url]");
-  const group = shelf || link.closest("[data-search-results], .shelf-row");
-  const local = group ? Array.from(group.querySelectorAll("[data-browse-item]"),
-    entry => Number(entry.dataset.browseItem)) : [];
-  if (!shelf) return Promise.resolve(local);
-  return fetch(shelf.dataset.browseUrl)
-    .then(response => response.ok ? response.json() : { ids: local })
-    .then(data => data.ids)
-    .catch(() => local);
+  return link.closest("[data-shelf-stream]") || link.closest("[data-search-results], .shelf-row");
+}
+
+function browseIds(group) {
+  return Array.from(group?.querySelectorAll("[data-browse-item]") || [],
+    entry => Number(entry.dataset.browseItem));
 }
 
 async function updateItemNavigation(body) {
   itemNavigation.hidden = true;
   if (!body?.dataset.itemId || !browseSequence) return;
-  const ids = await browseSequence;
+  const id = Number(body.dataset.itemId);
+  let ids = browseIds(browseSequence);
+  if (ids.at(-1) === id && browseSequence.dataset.more === "1") {
+    await shelfStreams.get(browseSequence)?.load();
+    ids = browseIds(browseSequence);
+  }
   if (!body.isConnected) return;
-  const position = ids.indexOf(Number(body.dataset.itemId));
+  const position = ids.indexOf(id);
   if (position < 0) return;
   itemNavigation.hidden = ids.length < 2;
   for (const button of itemNavigation.querySelectorAll("[data-item-step]")) {
@@ -136,7 +165,7 @@ async function updateItemNavigation(body) {
 function visitDialog(url, trigger, form) {
   if (!form && dialog.open && !confirmDiscard(dialogContent)) return;
   if (trigger?.matches("[data-browse-item]")) browseSequence = captureBrowseSequence(trigger);
-  else if (!dialog.open && !itemId(url)) browseSequence = null;
+  else if (!dialog.open) browseSequence = null;
   if (!dialog.open) {
     dialogTrigger = trigger;
     dialogContent.replaceChildren(node("p", "notice", "Loading…"));
@@ -157,6 +186,12 @@ function visitDialog(url, trigger, form) {
     const main = source.querySelector("#page-content");
     const body = main?.querySelector("[data-dialog-title]");
     if (!body && response.redirected) {
+      if (form && new URL(url, location.href).pathname.endsWith("/delete") &&
+          document.querySelector("[data-shelf-stream]")) {
+        libraryChanged = true;
+        dialog.close();
+        return;
+      }
       window.location.assign(response.url);
       return;
     }
@@ -169,8 +204,12 @@ function visitDialog(url, trigger, form) {
     updateItemNavigation(body);
     const focusTarget = dialogContent.querySelector("[autofocus], h1") || dialog.querySelector("[data-close]");
     if (focusTarget.tagName === "H1") focusTarget.tabIndex = -1;
-    focusTarget.focus();
+    focusTarget.focus({ preventScroll: true });
   }).catch(error => {
+    if (form?.matches("[data-personal]") && form.isConnected) {
+      delete form.dataset.saving;
+      form.querySelector("button[type=submit]").disabled = false;
+    }
     if (error.name !== "AbortError") {
       dialogContent.prepend(node("p", "notice error", "Shelfspace could not load that view. Try again."));
     }
@@ -180,7 +219,7 @@ function visitDialog(url, trigger, form) {
 dialog.addEventListener("close", () => {
   pendingPage?.abort();
   pendingSearch?.abort();
-  dialogTrigger?.focus();
+  dialogTrigger?.focus({ preventScroll: true });
   dialogContent.replaceChildren();
   browseSequence = null;
   if (libraryChanged) {
@@ -191,6 +230,15 @@ dialog.addEventListener("close", () => {
 });
 
 async function refreshLibrary() {
+  const stream = document.querySelector("[data-shelf-stream]");
+  if (stream) {
+    await shelfStreams.get(stream)?.refresh();
+    return;
+  }
+  if (document.querySelector(".analytics-page") && !location.pathname.startsWith("/analytics/health/")) {
+    window.location.reload();
+    return;
+  }
   try {
     const response = await fetch(window.location.href);
     if (!response.ok) return;
@@ -429,6 +477,7 @@ document.addEventListener("click", event => {
 document.addEventListener("submit", event => {
   const form = event.target;
   if (event.defaultPrevented || form === providerForm) return;
+  if (form.matches("[data-personal]") && form.dataset.saving) { event.preventDefault(); return; }
   if (form.matches("[data-catalogue-refresh]")) form.querySelector("output").textContent = "Downloading or checking the platform index…";
   if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
     event.preventDefault();
@@ -438,6 +487,10 @@ document.addEventListener("submit", event => {
   event.preventDefault();
   delete form.dataset.changed;
   visitDialog(form.action, null, form);
+  if (form.matches("[data-personal]")) {
+    form.dataset.saving = "true";
+    form.querySelector("button[type=submit]").disabled = true;
+  }
 });
 
 document.addEventListener("input", event => {
@@ -457,21 +510,6 @@ document.addEventListener("input", event => {
   }
 });
 
-document.addEventListener("focusout", event => {
-  const input = event.target;
-  if (!input.matches('[data-page-controls] [name="page"]')) return;
-  const page = Math.min(Number(input.max), Math.max(1, Math.trunc(input.valueAsNumber || Number(input.defaultValue))));
-  input.value = page;
-  if (input.value !== input.defaultValue) input.form.requestSubmit();
-});
-
-document.addEventListener("change", event => {
-  const select = event.target;
-  if (!select.matches('[data-page-controls] [name="per_page"]')) return;
-  select.form.elements.page.value = "1";
-  select.form.requestSubmit();
-});
-
 window.addEventListener("beforeunload", event => {
   if (!document.querySelector("form[data-changed]")) return;
   event.preventDefault();
@@ -489,8 +527,179 @@ document.addEventListener("keydown", event => {
     visitDialog(search.href, search);
   }
 });
+const shelfStreams = new WeakMap();
+
+function initializeShelf(scope) {
+  const shelf = scope.querySelector("[data-shelf-stream]");
+  if (!shelf || shelfStreams.has(shelf)) return;
+  const state = scope.querySelector("[data-shelf-state]");
+  const status = state.querySelector("[data-shelf-status]");
+  let control = state.querySelector("[data-load-shelf]");
+  let pending, retry = false;
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting) && !retry) load();
+  }, { rootMargin: "360px" });
+  const ids = new Set(browseIds(shelf));
+
+  function message(text) { status.textContent = text; }
+  function updateState(batch) {
+    Object.assign(shelf.dataset, { next: batch.dataset.next, total: batch.dataset.total, more: batch.dataset.more });
+    if (shelf.dataset.more === "1") {
+      if (!control) {
+        control = node("a", "button secondary", "Load more");
+        control.dataset.loadShelf = "";
+        state.append(control);
+      }
+      const next = new URL(shelf.dataset.batchUrl, location.href);
+      next.searchParams.delete("fragment");
+      next.searchParams.set("offset", shelf.dataset.next);
+      control.href = next;
+      control.textContent = "Load more";
+      observer.observe(control);
+    } else if (control) {
+      observer.unobserve(control);
+      control.remove();
+      control = null;
+    }
+    const count = shelf.dataset.total;
+    message(count + (count === "1" ? " matching item" : " matching items") +
+      (shelf.dataset.more === "0" && count !== "0" ? " / End of collection" : ""));
+  }
+
+  async function requestBatch(offset, limit, signal) {
+    const url = new URL(shelf.dataset.batchUrl, location.href);
+    url.searchParams.set("offset", offset);
+    if (limit) url.searchParams.set("limit", limit);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error("Collection unavailable");
+    const source = new DOMParser().parseFromString(await response.text(), "text/html");
+    const batch = source.querySelector("[data-shelf-stream]");
+    if (!batch) throw new Error("Collection batch missing");
+    return batch;
+  }
+
+  function appendBatch(batch) {
+    const groups = new Map(Array.from(shelf.children, group => [group.dataset.shelfGroup, group]));
+    for (const group of batch.children) {
+      for (const card of group.querySelectorAll("[data-browse-item]")) {
+        const id = Number(card.dataset.browseItem);
+        if (ids.has(id)) card.remove();
+        else ids.add(id);
+      }
+      const existing = groups.get(group.dataset.shelfGroup);
+      if (existing) {
+        const row = group.matches(".shelf-row") ? group : group.querySelector(".shelf-row");
+        if (row?.children.length) {
+          const target = existing.matches(".shelf-row") ? existing : existing.querySelector(".shelf-row");
+          if (target) target.append(...row.children);
+          else {
+            existing.querySelector(".platform-empty")?.remove();
+            existing.append(row);
+          }
+        }
+      } else if (group.querySelector("[data-browse-item]")) {
+        const following = Array.from(shelf.children).find(candidate => candidate.dataset.groupName &&
+          (!group.dataset.groupName || Number(candidate.dataset.groupOrder) > Number(group.dataset.groupOrder) ||
+           (candidate.dataset.groupOrder === group.dataset.groupOrder &&
+            candidate.dataset.groupName.localeCompare(group.dataset.groupName) > 0)));
+        shelf.insertBefore(group, group.dataset.groupName ? following || null : null);
+      }
+    }
+    initializePlatforms(shelf);
+    updateState(batch);
+  }
+
+  function load() {
+    if (pending) return pending.task;
+    if (shelf.dataset.more !== "1") return Promise.resolve();
+    retry = false;
+    if (control) observer.unobserve(control);
+    message("Loading more titles...");
+    const controller = new AbortController();
+    const task = requestBatch(shelf.dataset.next, null, controller.signal).then(appendBatch).catch(error => {
+      if (error.name === "AbortError") return;
+      retry = true;
+      control.textContent = "Retry";
+      message("Could not load more titles.");
+    }).finally(() => {
+      if (pending?.controller !== controller) return;
+      pending = null;
+      if (control && !retry) observer.observe(control);
+    });
+    pending = { controller, task };
+    return task;
+  }
+
+  function anchor() {
+    const cards = [...shelf.querySelectorAll("[data-browse-item]")].filter(card => card.getClientRects().length);
+    const card = cards.find(item => item.getBoundingClientRect().bottom > 100);
+    return { id: card?.dataset.browseItem, top: card?.getBoundingClientRect().top,
+             index: card ? [...shelf.querySelectorAll("[data-browse-item]")].indexOf(card) : 0, y: window.scrollY };
+  }
+
+  function restore(position, skipped = 0) {
+    const cards = [...shelf.querySelectorAll("[data-browse-item]")];
+    const target = cards.find(card => card.dataset.browseItem === position.id) ||
+      cards[Math.max(0, Math.min(cards.length - 1, position.index - skipped))];
+    if (target?.getClientRects().length && position.top !== undefined) {
+      window.scrollBy(0, target.getBoundingClientRect().top - position.top);
+      return target;
+    }
+    window.scrollTo(0, position.y || 0);
+    return target;
+  }
+
+  async function refresh(position = anchor(), requested = Number(shelf.dataset.next)) {
+    const active = document.activeElement?.dataset.browseItem;
+    pending?.controller.abort();
+    pending = null;
+    if (control) observer.unobserve(control);
+    const base = Number(shelf.dataset.offset);
+    const offset = requested - base > 480 ? Math.max(base, position.index + base - 48) : base;
+    const controller = new AbortController();
+    const task = requestBatch(offset, Math.max(48, requested - offset), controller.signal).then(async batch => {
+      if (offset && !batch.querySelector("[data-browse-item]")) {
+        batch = await requestBatch(Math.max(0, Number(batch.dataset.total) - 48), 48, controller.signal);
+      }
+      if (controller.signal.aborted) return;
+      shelf.replaceChildren(...batch.children);
+      shelf.dataset.offset = batch.dataset.offset;
+      ids.clear();
+      browseIds(shelf).forEach(id => ids.add(id));
+      initializePlatforms(shelf);
+      updateState(batch);
+      const nearest = restore(position, Number(batch.dataset.offset) - base);
+      if (active) (shelf.querySelector('[data-browse-item="' + active + '"]') || nearest)?.focus({ preventScroll: true });
+    }).catch(error => {
+      if (error.name !== "AbortError") message("Could not refresh the collection.");
+    }).finally(() => {
+      if (pending?.controller !== controller) return;
+      pending = null;
+      if (control && !retry) observer.observe(control);
+    });
+    pending = { controller, task };
+    await task;
+  }
+
+  state.addEventListener("click", event => {
+    if (!event.target.closest("[data-load-shelf]")) return;
+    event.preventDefault();
+    load();
+  });
+  window.addEventListener("pagehide", () => {
+    pending?.controller.abort();
+    history.replaceState({ ...history.state, shelf: { position: anchor(), next: Number(shelf.dataset.next) } }, "");
+  });
+  const restored = performance.getEntriesByType("navigation")[0]?.type === "back_forward" && history.state?.shelf;
+  shelfStreams.set(shelf, { load, refresh });
+  if (restored) refresh(restored.position, restored.next);
+  else if (control) observer.observe(control);
+}
+
 function initializePlatforms(scope) {
   for (const section of scope.querySelectorAll("[data-platform][data-scope]")) {
+    if (section.dataset.platformReady) continue;
+    section.dataset.platformReady = "true";
     const key = "shelfspace:" + section.dataset.scope + ":" + section.dataset.platform;
     try {
       section.open = localStorage.getItem(key) !== "closed";
@@ -501,4 +710,5 @@ function initializePlatforms(scope) {
   }
 }
 initializePlatforms(document);
+initializeShelf(document);
 initialize(document);

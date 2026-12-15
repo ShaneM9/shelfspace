@@ -343,6 +343,7 @@ class Analytics:
         query = self.query(Item.id, Title.title, Title.media_type, RELEASE_YEAR.label("year"),
                            func.coalesce(Item.cover_id, Title.cover_id).label("cover"), Item.progress,
                            Title.description, Platform.name.label("platform"), Title.runtime_minutes.label("runtime"),
+                           Item.progress_percent,
                            (Item.personal_rating * 2).label("personal"), (COMMUNITY * 2).label("community"),
                            title_backdrop().label("backdrop"), Title).outerjoin(Platform)
         query = query.where(Item.ownership_status == "owned")

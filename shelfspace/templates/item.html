@@ -13,29 +13,47 @@
     <button type="submit" class="glass-control favourite-heart" aria-label="Favourite" aria-pressed="{{ 'true' if item.favourite else 'false' }}" title="{{ 'Remove from favourites' if item.favourite else 'Add to favourites' }}">{{ '♥' if item.favourite else '♡' }}</button>
   </form>
 </div>
-{% if item.title.gallery %}{% for link in item.title.gallery if link.asset.role=='backdrop' %}<img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=link.asset_id) }}" alt="">{% endfor %}{% endif %}
+{% set backdrops = item.title.gallery|selectattr('asset.role','equalto','backdrop')|list %}
+{% if backdrops or item.preview %}
+<div class="item-artwork {{ 'item-artwork-cover' if not backdrops }}">
+  <img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=backdrops[0].asset_id if backdrops else item.preview.id) }}" alt="">
+</div>
+{% endif %}
 <div class="item-top">
 <div>
 <span class="case-cover detail-cover tone-{{ kind }} hue-{{ item.title_id % 6 }}" style="--case-ratio:{{ item.native_artwork_ratio(prefs) or item.ratio }}">
 {% if item.front %}<img src="{{ url_for('main.artwork',asset_id=item.front.id) }}" alt="{{ item.title.title }} cover">{% else %}<span class="case-placeholder">{{ ui.icon(kind) }}<strong>{{ item.title.title }}</strong></span>{% endif %}
 </span></div>
-<div>
+<div class="item-identity">
 <a class="crumb" href="{{ url_for('main.collection',status=status,kind=kind) }}">{{ 'Wishlist' if status=='wishlist' else 'Collection' }} / {{ types[kind] }}</a>
 <h1>{{ item.title.title }}</h1>
 <p class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform and item.platform.visible else none,item.format.name if item.format and item.format.visible else none,item.edition]|reject('none')|join(' · ') }}</p>
 {% if item.title.original_title and item.title.original_title != item.title.title %}<p class="muted">{{ item.title.original_title }}</p>{% endif %}
-{% if item.title.description %}<p class="description">{{ item.title.description }}</p>{% endif %}
+<div class="item-overview" data-overview>
+<p class="description item-description {{ 'muted' if not item.title.description }}" id="item-description-{{ item.id }}" data-description>{{ item.title.description or 'No overview available.' }}</p>
+<button class="quiet description-toggle" type="button" data-description-toggle aria-controls="item-description-{{ item.id }}" aria-expanded="false" hidden>Read More</button>
+</div>
 {% if item.title.genres %}<p class="muted">{{ item.title.genres|map(attribute='name')|join(' · ') }}</p>{% endif %}
 <div class="item-ratings">
 {% if item.personal_rating is not none %}<span class="stars">★ {{ item.personal_rating }} / 5 <small>Personal</small></span>{% endif %}
 {% if item.title.community_rating is not none and item.title.community_rating_scale %}<span>★ {{ (item.title.community_rating * 5 / item.title.community_rating_scale)|round(1) }} / 5 <small>Community{% if item.title.community_rating_count %} · {{ item.title.community_rating_count }} ratings{% endif %}</small></span>{% endif %}
 </div>
-{% if item.title.provider_fields %}<p class="muted">Metadata from {% for row in item.title.provider_fields|unique(attribute='provider') %}<a href="{{ row.source_url or provider_info[row.provider].website }}" rel="noopener noreferrer" target="_blank">{{ provider_info[row.provider].name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
-{% if item.front and item.front.attribution %}{% set credit = item.front.attribution %}<p class="muted">Cover: {% if credit.source %}<a href="{{ credit.source }}" rel="noopener noreferrer" target="_blank">{{ credit.credit }}</a>{% else %}{{ credit.credit }}{% endif %}{% if credit.license_url %} · <a href="{{ credit.license_url }}" rel="noopener noreferrer" target="_blank">{{ credit.license }}</a>{% elif credit.license %} · {{ credit.license }}{% endif %}</p>{% endif %}
+<form class="item-personal" method="post" action="{{ url_for('main.item_personal',item_id=item.id) }}" data-dirty data-personal>
+{{ ui.csrf() }}
+<div class="item-personal-fields">
+<label>{{ 'Play status' if kind=='game' else 'Watch status' }}{{ ui.progress_select(progress_options, item.progress) }}</label>
+<label>Manual progress (%)<input name="progress_percent" type="number" min="0" max="100" step="1" data-no-stepper placeholder="Unknown" value="{{ item.progress_percent if item.progress_percent is not none else '' }}"></label>
+<label>Personal rating / 5<input name="personal_rating" type="number" min="0" max="5" step="any" data-no-stepper placeholder="Unrated" value="{{ item.personal_rating if item.personal_rating is not none else '' }}"></label>
+<button type="submit" class="button secondary">Save personal details</button>
+</div>
+<details class="progress-notes"><summary>Progress dates and notes</summary>
+<div class="item-personal-fields">{% for name,label in progress_dates.items() %}{{ ui.field(name,label,'date',item|attr(name)) }}{% endfor %}</div>
+<label>Progress notes<textarea name="progress_notes" maxlength="2000" rows="2">{{ item.progress_notes or '' }}</textarea></label>
+</details></form>
 <div class="actions"><a class="button" href="{{ url_for('main.move_item',item_id=item.id) }}" data-modal>Move to {{ 'collection' if status=='wishlist' else 'wishlist' }}</a><a class="button secondary" href="{{ url_for('main.edit_item',item_id=item.id) }}" data-modal>Edit item</a></div>
 </div></div>
 <div class="detail-sections">
-<details open><summary>Ownership</summary><dl class="facts">
+<details><summary>Ownership</summary><dl class="facts">
 {% for name,(label,field_kind) in ownership_fields.items() if name not in ['edition','notes','personal_rating','purchase_url'] %}
 {% set value = item|attr(name) %}{% if value is not none and value != '' %}<div><dt>{{ label }}</dt><dd>{{ '%.2f'|format(value/100) if field_kind=='money' else value }}</dd></div>{% endif %}
 {% endfor %}
@@ -59,6 +77,8 @@
 {% for name, value in mapping.identifiers.items() %}<div><dt>{{ name }} ID</dt><dd>{{ value }}</dd></div>{% endfor %}
 {% endfor %}
 </dl>
+{% if item.title.provider_fields %}<p class="muted">Metadata from {% for row in item.title.provider_fields|unique(attribute='provider') %}<a href="{{ row.source_url or provider_info[row.provider].website }}" rel="noopener noreferrer" target="_blank">{{ provider_info[row.provider].name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if item.front and item.front.attribution %}{% set credit = item.front.attribution %}<p class="muted">Cover: {% if credit.source %}<a href="{{ credit.source }}" rel="noopener noreferrer" target="_blank">{{ credit.credit }}</a>{% else %}{{ credit.credit }}{% endif %}{% if credit.license_url %} · <a href="{{ credit.license_url }}" rel="noopener noreferrer" target="_blank">{{ credit.license }}</a>{% elif credit.license %} · {{ credit.license }}{% endif %}</p>{% endif %}
 {% if kind == 'tv' and item.title.tv and item.title.tv.season_info %}
 <ul>{% for season in item.title.tv.season_info %}<li>{{ season.name or ('Season ' ~ season.season_number) }}{% if season.air_date %} · {{ season.air_date }}{% endif %}{% if season.episode_count is not none %} · {{ season.episode_count }} episodes{% endif %}</li>{% endfor %}</ul>
 {% endif %}

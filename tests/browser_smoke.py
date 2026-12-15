@@ -3,15 +3,43 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import errno
+import hashlib
+import io
 import json
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import time
 from urllib.request import urlopen
 
+from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright, expect
+
+def add_test_backdrops(profile):
+    root = Path(profile)
+    with sqlite3.connect(root / "shelfspace.sqlite3") as database:
+        for title, background, foreground in (
+            ("Page Film 60", "#e8e6df", "#9f804b"),
+            ("Page Film 61", "#241c42", "#6e539a"),
+        ):
+            image = Image.new("RGB", (960, 540), background)
+            drawing = ImageDraw.Draw(image)
+            drawing.ellipse((540, 15, 930, 405), fill=foreground)
+            drawing.polygon([(350, 540), (700, 195), (960, 440), (960, 540)], fill=foreground)
+            stream = io.BytesIO()
+            image.save(stream, format="WEBP")
+            raw = stream.getvalue()
+            digest = hashlib.sha256(raw).hexdigest()
+            path = f"backdrops/{digest}.webp"
+            (root / path).write_bytes(raw)
+            asset = database.execute(
+                "INSERT INTO artwork_assets (path, digest, role, width, height, size) "
+                "VALUES (?, ?, 'backdrop', 960, 540, ?)", (path, digest, len(raw))).lastrowid
+            database.execute("INSERT INTO title_artwork (title_id, asset_id) "
+                             "SELECT id, ? FROM media_titles WHERE title = ?", (asset, title))
+
 
 root = Path.cwd()
 launcher = [str(root / ".venv/Scripts/python.exe"), "launcher.py", "--no-browser"]
@@ -162,6 +190,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             expect(dialog.get_by_role("spinbutton", name="Purchase price", exact=True)).to_have_value("12.51")
             dialog.get_by_role("button", name="Decrease Purchase price").click()
             dialog.get_by_role("button", name="Confirm move").click()
+            dialog.get_by_text("Ownership", exact=True).click()
             expect(dialog.get_by_text("12.50")).to_be_visible()
             page.keyboard.press("Escape")
             expect(dialog).not_to_be_visible()
@@ -197,38 +226,70 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             expect(dialog).not_to_be_visible()
             page.goto(url + "/lists/favourites/game")
             expect(page.get_by_role("link", name="The Zenith")).to_be_visible()
-            for index in range(13):
+            snapshots = os.environ.get("SHELFSPACE_SMOKE_SNAPSHOTS")
+            for index in range(62):
                 response = page.request.post(url + "/item/new", form={
                     "csrf": csrf, "title": f"Page Film {index:02}", "kind": "movie", "release_year": "1998",
                 })
                 assert response.ok
+            add_test_backdrops(temporary)
             page.goto(url + "/collection/owned/movie")
-            page.get_by_label("Rows per page").select_option("12")
-            expect(page.locator("[data-browse-item]")).to_have_count(12)
-            page.set_viewport_size({"width": 1280, "height": 580})
-            page.evaluate("window.scrollTo(0, 0)")
-            footer_box = page.locator("footer").bounding_box()
-            pagination = page.get_by_role("navigation", name="Collection pages")
-            assert abs(footer_box["y"] + footer_box["height"] - 580) < 1
-            assert pagination.bounding_box()["y"] < footer_box["y"]
-            page.evaluate("window.scrollTo(0, 400)")
-            expect(pagination).to_be_in_viewport(ratio=1)
-            assert abs(page.locator("footer").bounding_box()["y"] - footer_box["y"]) < 1
-            page.set_viewport_size({"width": 1920, "height": 900})
-            page_field = page.get_by_role("spinbutton", name="Page number")
-            expect(page_field).to_have_css("appearance", "textfield")
-            assert len({arrow["width"] for arrow in page.locator(".page-arrow").evaluate_all(
-                "buttons => buttons.map(button => button.getBoundingClientRect().toJSON())"
-            )}) == 1
-            page_field.fill("2")
-            page_field.press("Tab")
-            expect(page.get_by_role("link", name="Page Film 12")).to_be_visible()
-            expect(page.locator("[data-browse-item]")).to_have_count(1)
-            page.get_by_role("link", name="First page").click()
-            expect(page.locator("[data-browse-item]")).to_have_count(12)
-            page.get_by_role("link", name="Page Film 11").click()
+            expect(page.locator("[data-browse-item]")).to_have_count(48)
+            expect(page.get_by_role("navigation", name="Collection pages")).to_have_count(0)
+            with page.expect_request(lambda request: "fragment=1" in request.url):
+                page.route("**/*fragment=1*", lambda route: route.abort(), times=1)
+                page.get_by_role("link", name="Load more").scroll_into_view_if_needed()
+            expect(page.get_by_role("link", name="Retry")).to_be_visible()
+            expect(page.locator("[data-browse-item]")).to_have_count(48)
+            page.get_by_role("link", name="Retry").click()
+            expect(page.locator("[data-browse-item]")).to_have_count(62)
+            assert page.locator("[data-browse-item]").evaluate_all(
+                "cards => new Set(cards.map(card => card.dataset.browseItem)).size") == 62
+            expect(page.locator("[data-shelf-status]")).to_contain_text("End of collection")
+            target = page.get_by_role("link", name="Page Film 60")
+            target.scroll_into_view_if_needed()
+            position = page.evaluate("window.scrollY")
+            target.click()
+            expect(dialog.locator(".item-backdrop")).to_be_visible()
+            dialog.locator(".item-backdrop").evaluate("image => image.decode()")
+            if snapshots:
+                page.screenshot(path=str(Path(snapshots) / "stage5-bright.png"))
             dialog.get_by_role("button", name="Next title").click()
-            expect(dialog.get_by_role("heading", name="Page Film 12")).to_be_visible()
+            expect(dialog.get_by_role("heading", name="Page Film 61")).to_be_visible()
+            expect(dialog.get_by_role("button", name="Read More")).not_to_be_visible()
+            dialog.get_by_label("Watch status").select_option("Watching")
+            dialog.get_by_label("Manual progress (%)").fill("42")
+            dialog.get_by_label("Personal rating / 5").fill("4.5")
+            dialog.get_by_role("button", name="Save personal details").click()
+            expect(dialog.get_by_label("Manual progress (%)")).to_have_value("42")
+            expect(dialog.get_by_text("Personal details saved.")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(page.locator("[data-browse-item]")).to_have_count(62)
+            expect(page.get_by_role("link", name="Page Film 61").get_by_text("Watching")).to_be_visible()
+            assert abs(page.evaluate("window.scrollY") - position) < 25
+            page.goto(url + "/home")
+            active = page.get_by_role("region", name="In Progress")
+            expect(active.get_by_role("link", name="Page Film 61")).to_be_visible()
+            active.get_by_role("link", name="Page Film 61").click()
+            expect(dialog.get_by_label("Watch status")).to_have_value("Watching")
+            page.keyboard.press("Escape")
+            csrf = page.locator('[name="csrf-token"]').get_attribute("content")
+            edited = page.request.post(url + active.get_by_role("link", name="Page Film 61").get_attribute("href") + "/edit",
+                                       form={"csrf": csrf, "description": "A detailed overview. " * 90})
+            assert edited.ok
+            active.get_by_role("link", name="Page Film 61").click()
+            expect(dialog.get_by_role("button", name="Read More")).to_be_visible()
+            dialog.locator(".item-backdrop").evaluate("image => image.decode()")
+            if snapshots:
+                page.screenshot(path=str(Path(snapshots) / "stage5-title.png"))
+            for width, height in ((390, 844), (1280, 720), (1366, 768), (1920, 1080)):
+                page.set_viewport_size({"width": width, "height": height})
+                assert dialog.locator(".dialog-surface").bounding_box()["height"] <= height
+            page.set_viewport_size({"width": 1920, "height": 900})
+            dialog.get_by_role("button", name="Read More").click()
+            expect(dialog.get_by_role("button", name="Show Less")).to_have_attribute("aria-expanded", "true")
+            dialog.get_by_role("button", name="Show Less").click()
+            expect(dialog.get_by_role("button", name="Read More")).to_have_attribute("aria-expanded", "false")
             page.keyboard.press("Escape")
             page.goto(url + "/home")
             page.get_by_role("link", name="Stats for Nerds").click()
