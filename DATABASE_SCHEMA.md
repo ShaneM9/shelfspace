@@ -26,9 +26,19 @@ Cover and thumbnail references are independent at title and edition level, and l
 - `0002` seeds the default platforms and formats.
 - `0003` creates normalised credit and company relationships and backfills existing detail records.
 - `0004` adds a user-entered fallback title and per-field provider retention tracking.
-
 - `0005` adds provider identity and source URLs to field provenance, external identifier data, and image attribution.
+
+- `0006` adds optional copy-level progress fields and normalises selected game and television progress statuses.
 
 Libretro platform data and conditional request validators live in a separate `libretro-catalogue.sqlite3` file. A platform refresh replaces only its index rows after parse validation. It does not write to the collection database.
 
 Use `python -m flask --app shelfspace db check` to compare models against the migrated database. Backups use SQLite's online backup operation. Restore validates against the installed schema before applying a snapshot.
+
+
+## Edition compatibility
+
+Both editions use the same Alembic lineage and shared core tables. Stage 5A adds no schema revision. Startup checks the installed revision before upgrading and rejects newer, unknown and unversioned populated databases. A known older collection gets a SQLite online snapshot under `backups/pre-migration-*.sqlite3` before the forward migration runs in the existing explicit transaction. These snapshots contain the database only. Keep artwork alongside the profile and use the existing ZIP backup for complete recovery. Restore a snapshot only with the application stopped and a compatible runtime. Keep a separate copy of the current profile before recovery.
+
+Title, copy, list and artwork IDs are preserved in a database snapshot. They are stable within that collection. A future merge between collections would need an explicit identity mapping because IDs are local to each database. Assets use content hashes and relative paths. OS credentials, process environment, logs, SQLite WAL sidecars, process locks, temporary data and downloadable Libretro indexes are separate from the portable collection. Settings are stored with the collection today, including provider enablement and order. Provider enablement can be restored, but a provider still needs credentials or its local index on the target.
+
+Future edition-exclusive data should use server-owned storage keyed by shared IDs, with an independent schema and explicit lifecycle rules. Keep the core schema independently usable and avoid server migrations that require Desktop to understand server data. See the [Stage 5A Transfer proposal](STAGE_5A.md#proposed-shelfspace-transfer-format) for import, rollback and extension rules.

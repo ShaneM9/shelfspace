@@ -51,3 +51,7 @@ Collection browsers load 48 records initially and append fragments as the bottom
 Later playback support can supply a measured source alongside manual progress while keeping media availability separate from ownership. A profile layer can move consumption state to a profile and collection-entry association. Structured TV ownership and episode progress can be introduced separately from the current manually entered series-level progress.
 
 Validation used isolated SQLite profiles and local mock artwork. All 34 pytest tests passed, including migration, backup restoration from both earlier schemas, persisted progress after restart, and bounded shelf batches for 1,000, 5,000, and 10,000 entries. In the final 10,000-entry run, the first response took about 0.10 seconds and the next response took about 0.09 seconds on this machine. Edge smoke tests passed from source and a standalone Windows executable. Browser checks covered failed-load retry, duplicate prevention, modal navigation and scroll restoration, overview expansion, and narrow and desktop viewports. Rendered bright and dark test backdrops were reviewed.
+
+## Stage 5A edition separation
+
+See the [Stage 5A completion report](STAGE_5A.md) and [Server Edition guide](SERVER_EDITION.md) for the loopback browser preview, the existing Desktop distribution and the proposed Shelfspace Transfer format.

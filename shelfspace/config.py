@@ -1,6 +1,8 @@
 import os
 from pathlib import Path
 
+from .editions import EDITIONS, Edition
+
 PLATFORMS = (
     "Atari 2600|Commodore 64|ZX Spectrum|Amiga|NES|SNES|Nintendo 64|GameCube|Wii|Wii U|"
     "Nintendo Switch|Game Boy|Game Boy Color|Game Boy Advance|Nintendo DS|Nintendo 3DS|"
@@ -28,10 +30,11 @@ ROLES = {"cover": "covers", "thumbnail": "thumbnails", "backdrop": "backdrops",
          "screenshot": "screenshots", "logo": "platform-logos", "list": "list-artwork"}
 
 
-def data_directory():
+def data_directory(edition: Edition = Edition.DESKTOP):
+    folder = EDITIONS[edition].data_folder
     override = os.environ.get("SHELFSPACE_DATA_DIR")
     if override:
         return Path(override).expanduser().resolve()
     if os.name == "nt":
-        return Path(os.environ["LOCALAPPDATA"]) / "Shelfspace"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "Shelfspace"
+        return Path(os.environ["LOCALAPPDATA"]) / folder
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / folder

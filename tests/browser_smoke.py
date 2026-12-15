@@ -11,6 +11,8 @@ import shutil
 import socket
 import sqlite3
 import subprocess
+import sys
+from zipfile import ZipFile
 import time
 from urllib.request import urlopen
 
@@ -42,7 +44,11 @@ def add_test_backdrops(profile):
 
 
 root = Path.cwd()
-launcher = [str(root / ".venv/Scripts/python.exe"), "launcher.py", "--no-browser"]
+launcher = [sys.executable, "launcher.py", "--no-browser"]
+server_archive = os.environ.get("SHELFSPACE_SMOKE_SERVER_ZIP")
+packaged_desktop = os.environ.get("SHELFSPACE_SMOKE_PACKAGED")
+if server_archive and packaged_desktop:
+    raise RuntimeError("Choose one edition's package for the smoke test.")
 with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket() as busy:
     try:
         busy.bind(("127.0.0.1", 8765))
@@ -52,11 +58,20 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
     else:
         busy.listen()
     launch_directory = root
-    if os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
+    if packaged_desktop:
         launch_directory = Path(temporary) / "desktop copy"
         launch_directory.mkdir()
         executable = shutil.copy2(root / os.environ.get("SHELFSPACE_SMOKE_EXE", "dist/Shelfspace.exe"), launch_directory)
         launcher = [str(executable), "--no-browser"]
+    if server_archive:
+        launch_directory = Path(temporary) / "server copy"
+        with ZipFile(server_archive) as archive:
+            archive.extractall(launch_directory)
+        with socket.socket() as available:
+            available.bind(("127.0.0.1", 0))
+            server_port = available.getsockname()[1]
+        url = f"http://127.0.0.1:{server_port}"
+        launcher = [sys.executable, "server.py", "--host", "127.0.0.1", "--port", str(server_port)]
     env = os.environ | {"SHELFSPACE_DATA_DIR": temporary}
     process = subprocess.Popen(launcher, env=env, cwd=launch_directory)
     try:
@@ -64,7 +79,14 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
         for _ in range(120):
             if process.poll() is not None:
                 raise RuntimeError(f"Launcher exited with {process.returncode}")
-            if state.exists():
+            if server_archive:
+                try:
+                    with urlopen(url + "/health", timeout=.3) as response:
+                        assert json.load(response)["application"] == "Shelfspace: Server Edition"
+                    break
+                except OSError:
+                    pass
+            elif state.exists():
                 try:
                     info = json.loads(state.read_text())
                     url = f"http://127.0.0.1:{info['port']}"
@@ -77,9 +99,14 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
         else:
             raise RuntimeError("Launcher did not become ready")
 
-        assert info["port"] != 8765
-        subprocess.run(launcher, env=env, cwd=launch_directory, check=True, timeout=30)
-        assert json.loads(state.read_text()) == info
+        if server_archive:
+            duplicate = subprocess.run(launcher, env=env, cwd=launch_directory, capture_output=True, timeout=30)
+            assert duplicate.returncode != 0 and b"using this data directory" in duplicate.stderr
+            assert not state.exists()
+        else:
+            assert info["port"] != 8765
+            subprocess.run(launcher, env=env, cwd=launch_directory, check=True, timeout=30)
+            assert json.loads(state.read_text()) == info
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel="msedge", headless=True)
             page = browser.new_page(viewport={"width": 1440, "height": 1000}, accept_downloads=True)
@@ -359,16 +386,20 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.get_by_label("Replace collection with this backup").check()
             page.get_by_role("button", name="Restore backup").click()
             expect(page.get_by_text("Backup restored.", exact=False)).to_be_visible()
-            page.get_by_role("button", name="Exit Shelfspace").click()
-            expect(page.get_by_role("heading", name="Shelfspace is closing")).to_be_visible()
+            if server_archive:
+                expect(page.get_by_role("button", name="Exit Shelfspace")).to_have_count(0)
+            else:
+                page.get_by_role("button", name="Exit Shelfspace").click()
+                expect(page.get_by_role("heading", name="Shelfspace is closing")).to_be_visible()
             assert not errors, errors
             browser.close()
-        process.wait(timeout=12)
-        assert not state.exists()
+        if not server_archive:
+            process.wait(timeout=12)
+            assert not state.exists()
         print("Browser and launcher smoke passed.")
     finally:
         if process.poll() is None:
-            if os.name == "nt" and os.environ.get("SHELFSPACE_SMOKE_PACKAGED"):
+            if os.name == "nt" and packaged_desktop:
                 subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
             else:
                 process.terminate()

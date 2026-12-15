@@ -1,15 +1,16 @@
 import io
 import json
+import os
 import random
 import re
 import threading
 import time
-from urllib.parse import unquote, urlsplit
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from urllib.parse import unquote, urlsplit
 
-import keyring
 import requests
+from flask import current_app
 from sqlalchemy.dialects.sqlite import insert
 
 from .images import MAX_IMAGE_BYTES
@@ -25,20 +26,19 @@ class ProviderError(ValueError):
 
 
 def credentials(provider, form=None, remove=False):
-    values = {}
+    fields = CREDENTIALS[provider]
+    profile = current_app.config["EDITION_PROFILE"]
+    if profile.capabilities.browser_credential_management != "available":
+        if remove or form is not None:
+            raise ProviderError("Set provider credentials in the server environment.")
+        return {field: os.environ.get(f"SHELFSPACE_{provider.upper()}_{field.upper()}") for field in fields}
+
+    from . import desktop_credentials
+
     try:
-        for field in CREDENTIALS[provider]:
-            account = f"{provider}.{field}"
-            if remove:
-                if keyring.get_password("Shelfspace", account):
-                    keyring.delete_password("Shelfspace", account)
-            elif form is not None and form.get(field):
-                keyring.set_password("Shelfspace", account, form[field].strip())
-            else:
-                values[field] = keyring.get_password("Shelfspace", account)
-    except (keyring.errors.KeyringError, RuntimeError, OSError) as exc:
+        return desktop_credentials.credentials(fields, provider, form, remove)
+    except desktop_credentials.ERRORS as exc:
         raise ProviderError("The operating system credential store is unavailable.") from exc
-    return values
 
 
 class Gate:

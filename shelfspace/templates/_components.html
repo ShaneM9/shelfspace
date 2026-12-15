@@ -82,7 +82,9 @@
 {% macro app_footer() %}
 <footer class="footer">
   <a href="{{ url_for('main.about') }}">About and credits</a>
+  {% if capabilities.desktop_lifecycle == "available" %}
   <form action="{{ url_for('main.exit_app') }}" method="post">{{ csrf() }}<button class="quiet">Exit Shelfspace</button></form>
+  {% endif %}
 </footer>
 {% endmacro %}
 

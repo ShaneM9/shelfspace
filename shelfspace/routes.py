@@ -69,11 +69,13 @@ def form_context(item=None, kind="game", status="owned"):
 
 @bp.get("/health")
 def health():
-    return {"status": "ok", "application": "Shelfspace", "instance": current_app.config.get("INSTANCE")}
+    return {"status": "ok", "application": current_app.config["EDITION_PROFILE"].name, "instance": current_app.config.get("INSTANCE")}
 
 
 @bp.post("/exit")
 def exit_app():
+    if current_app.config["EDITION_PROFILE"].capabilities.desktop_lifecycle != "available":
+        abort(404)
     callback = current_app.config.get("SHUTDOWN")
     if not callback:
         flash("Exit is available from the desktop launcher.", "error")

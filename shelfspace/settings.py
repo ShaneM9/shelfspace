@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import SpooledTemporaryFile
 from zipfile import BadZipFile
 
-from flask import (current_app, flash, redirect, render_template, request, send_file, url_for)
+from flask import (abort, current_app, flash, redirect, render_template, request, send_file, url_for)
 from sqlalchemy import delete, exists, func, select
 
 from . import preferences
@@ -112,8 +112,12 @@ def provider_settings(provider):
     if provider not in PROVIDERS or PROVIDERS[provider].blocked:
         return redirect(url_for("main.settings"))
     app_service = current_app.extensions["providers"]
+    action = request.form.get("action")
+    manages_credentials = current_app.config["EDITION_PROFILE"].capabilities.browser_credential_management == "available"
+    if not manages_credentials and provider in CREDENTIALS:
+        if action == "remove" or any(field in request.form for field in CREDENTIALS[provider]):
+            abort(403)
     try:
-        action = request.form.get("action")
         if action == "remove" and provider in CREDENTIALS:
             credentials(provider, remove=True)
             set_pref(f"{provider}_enabled", False)
@@ -125,7 +129,8 @@ def provider_settings(provider):
             flash("Connection successful.")
         else:
             if provider in CREDENTIALS:
-                credentials(provider, form=request.form)
+                if manages_credentials:
+                    credentials(provider, form=request.form)
                 if "enabled" in request.form and not all(credentials(provider).values()):
                     raise ProviderError("Save all required credentials before enabling this provider.")
             set_pref(f"{provider}_enabled", "enabled" in request.form)

@@ -13,7 +13,9 @@ from sqlalchemy import event
 from werkzeug.exceptions import SecurityError
 
 from .config import DEFAULTS, ROLES, TYPES, data_directory
+from .editions import EDITIONS, TRUSTED_HOSTS, Edition
 from .models import Setting, db
+from .schema import prepare_upgrade
 from .version import APP_VERSION
 
 
@@ -29,9 +31,10 @@ def preferences():
     return DEFAULTS | {setting.key: setting.value for setting in db.session.scalars(db.select(Setting))}
 
 
-def create_app(config=None):
+def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
+    profile = EDITIONS[Edition(edition)]
     app = Flask(__name__)
-    data = Path((config or {}).get("DATA_DIR") or data_directory()).resolve()
+    data = Path((config or {}).get("DATA_DIR") or data_directory(edition)).resolve()
     data.mkdir(parents=True, exist_ok=True)
     for folder in (*ROLES.values(), "temporary", "backups"):
         (data / folder).mkdir(exist_ok=True)
@@ -46,20 +49,23 @@ def create_app(config=None):
         SQLALCHEMY_TRACK_MODIFICATIONS=False, SECRET_KEY=secrets.token_hex(32),
         MAX_CONTENT_LENGTH=1024 ** 3, MAX_FORM_MEMORY_SIZE=512 * 1024,
         SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict",
-        TRUSTED_HOSTS=["127.0.0.1", "localhost", "[::1]"], AUTO_MIGRATE=True,
+        AUTO_MIGRATE=True,
     )
     app.config.update(config or {})
-    app.config["DATA_DIR"] = data
-    handler = RotatingFileHandler(data / "shelfspace.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    app.logger.addHandler(handler)
+    app.config.update(DATA_DIR=data, TRUSTED_HOSTS=TRUSTED_HOSTS,
+                      EDITION_PROFILE=profile)
     db.init_app(app)
     migrations = Path(__file__).resolve().parent.parent / "migrations"
     Migrate(app, db, directory=str(migrations), render_as_batch=True)
     with app.app_context():
         event.listen(db.engine, "connect", configure_sqlite)
         if app.config["AUTO_MIGRATE"]:
+            prepare_upgrade(Path(db.engine.url.database).resolve(), migrations, data / "backups")
             upgrade(directory=str(migrations))
+
+    handler = RotatingFileHandler(data / "shelfspace.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    app.logger.addHandler(handler)
 
     from .routes import bp
     from .providers import ProviderService
@@ -107,7 +113,8 @@ def create_app(config=None):
     def context():
         from .provider_info import PROVIDERS
         return {"csrf_token": csrf_token, "prefs": preferences(), "types": TYPES, "provider_info": PROVIDERS,
-                "app_version": APP_VERSION}
+                "app_version": APP_VERSION, "edition_profile": profile,
+                "capabilities": profile.capabilities}
 
     @app.errorhandler(400)
     @app.errorhandler(403)

@@ -91,9 +91,9 @@
 {% else %}
 <form action="{{ url_for('main.provider_settings',provider=provider) }}" method="post" data-dirty>
 {{ ui.csrf() }}
-{% if info.credentials %}<div class="form-grid">{% for key in info.credentials %}<label>{{ {'client_id':'Twitch client ID','client_secret':'Twitch client secret','token':'TMDB read-access token'}[key] }}<input name="{{ key }}" type="password" autocomplete="new-password" maxlength="4096"></label>{% endfor %}</div>{% endif %}
+{% if info.credentials and capabilities.browser_credential_management == "available" %}<div class="form-grid">{% for key in info.credentials %}<label>{{ {'client_id':'Twitch client ID','client_secret':'Twitch client secret','token':'TMDB read-access token'}[key] }}<input name="{{ key }}" type="password" autocomplete="new-password" maxlength="4096"></label>{% endfor %}</div>{% elif info.credentials %}<p class="muted">Manage credentials through the server environment.</p>{% endif %}
 <label class="check"><input type="checkbox" name="enabled" {{ 'checked' if prefs[provider~'_enabled'] }}>Enable provider</label>
-<div class="actions"><button class="button" name="action" value="save">{{ 'Save credentials' if info.credentials else 'Save provider' }}</button><button class="button secondary" name="action" value="test">{{ 'Test saved connection' if info.credentials else 'Check availability' }}</button>{% if info.credentials %}<button class="button danger" name="action" value="remove">Remove credentials</button>{% endif %}</div>
+<div class="actions"><button class="button" name="action" value="save">{{ 'Save credentials' if info.credentials and capabilities.browser_credential_management == 'available' else 'Save provider' }}</button><button class="button secondary" name="action" value="test">{{ 'Test saved connection' if info.credentials else 'Check availability' }}</button>{% if info.credentials and capabilities.browser_credential_management == "available" %}<button class="button danger" name="action" value="remove">Remove credentials</button>{% endif %}</div>
 </form>
 {% if provider in ['igdb','tmdb'] %}
 <form action="{{ url_for('main.provider_artwork_settings',provider=provider) }}" method="post" data-dirty>
@@ -112,7 +112,7 @@
 {% endif %}
 </details>{% endfor %}
 </section>
-<section class="settings-card" id="storage"><h2>Storage and maintenance</h2><p class="data-path">{{ data_directory }}</p>
+<section class="settings-card" id="storage"><h2>Storage and maintenance</h2>{% if capabilities.desktop_lifecycle == "available" %}<p class="data-path">{{ data_directory }}</p>{% endif %}
 <dl class="facts">{% for name in ['database','artwork','thumbnail','screenshot','temporary','assets'] %}<div><dt>{{ name|capitalize }}</dt><dd>{{ sizes[name] if name=='assets' else '%.2f MB'|format(sizes[name] / 1048576) }}</dd></div>{% endfor %}</dl>
 <form action="{{ url_for('main.maintain') }}" method="post" class="inline-form">{{ ui.csrf() }}
 <label>Maintenance action<select name="action"><option value="temp">Clear temporary caches</option><option value="orphans">Remove unreferenced titles and artwork</option><option value="thumbnails">Rebuild thumbnails</option><option value="screenshots">Delete optional screenshots</option><option value="tmdb">Clear cached TMDB metadata and artwork</option></select></label>

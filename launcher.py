@@ -6,33 +6,13 @@ import sys
 import threading
 import time
 import webbrowser
-from contextlib import contextmanager
 from urllib.request import ProxyHandler, build_opener
 
 from waitress import create_server
 
 from shelfspace import create_app
 from shelfspace.config import data_directory
-
-
-@contextmanager
-def instance_lock(path):
-    with path.open("a+b") as lock:
-        if lock.tell() == 0:
-            lock.write(b"0")
-            lock.flush()
-        lock.seek(0)
-        try:
-            if os.name == "nt":
-                import msvcrt
-                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            yield False
-            return
-        yield True
+from shelfspace.instance import instance_lock
 
 
 def open_when_ready(state, browser):
