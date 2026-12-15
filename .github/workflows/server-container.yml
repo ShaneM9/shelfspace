@@ -1,0 +1,95 @@
+name: Server container validation
+
+on:
+  workflow_call:
+    outputs:
+      profile-schema:
+        description: Current profile schema of the validated image.
+        value: ${{ jobs.linux-container.outputs.profile-schema }}
+    inputs:
+      save-image:
+        description: Retain the validated image for the versioned publishing job.
+        type: boolean
+        default: false
+      source-revision:
+        description: Commit verified by the release workflow, when publishing.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  linux-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      profile-schema: ${{ steps.build.outputs.schema }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs['source-revision'] }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test the Linux app
+        run: |
+          python -m pip install -r requirements-server.txt -c requirements-container.txt pytest
+          python -m pytest -q tests/test_server_production.py tests/test_transfer.py tests/test_versions.py tests/test_update_catalog.py tests/test_host_updater.py
+          python -m pytest -q tests/test_shelfspace.py -k legacy_restore_rejects_extra_schema
+      - name: Build and exercise the image
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python shelfspace/version.py server)
+          revision=$(git rev-parse HEAD)
+          docker build --platform linux/amd64 -t shelfspace-se:validated \
+            --build-arg "RELEASE_VERSION=$version" --build-arg "SOURCE_REVISION=$revision" \
+            --build-arg "SOURCE_REPOSITORY_URL=https://github.com/$GITHUB_REPOSITORY" .
+          printf 'schema=%s\n' "$(python -c 'from shelfspace.backups import schema_head; print(schema_head())')" >> "$GITHUB_OUTPUT"
+          docker compose -f compose.yaml -f compose.build.yaml config --quiet
+          python -m tests.container_smoke shelfspace-se:validated
+          sudo "$(command -v python)" -m tests.updater_container_smoke shelfspace-se:validated
+          docker save shelfspace-se:validated --output "$RUNNER_TEMP/shelfspace-image.tar"
+      - name: Scan OS and Python packages in the built image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --mount "type=bind,source=$RUNNER_TEMP/shelfspace-image.tar,target=/scan/image.tar,readonly" \
+            aquasec/trivy:0.72.0@sha256:cffe3f5161a47a6823fbd23d985795b3ed72a4c806da4c4df16266c02accdd6f \
+            image --no-progress --input /scan/image.tar --scanners vuln --severity HIGH,CRITICAL \
+            --format json > "$RUNNER_TEMP/shelfspace-trivy.json"
+          python - "$RUNNER_TEMP/shelfspace-trivy.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as source:
+              report = json.load(source)
+          if not report.get("Results"):
+              raise SystemExit("The scan did not report any analyzed targets.")
+          findings = [item for result in report["Results"] for item in result.get("Vulnerabilities") or ()]
+          for item in findings:
+              fixed = item.get("FixedVersion") or "no fix listed"
+              print(f'{item["Severity"]} {item["VulnerabilityID"]} {item["PkgName"]} '
+                    f'{item["InstalledVersion"]} {item.get("Status", "unknown")} ({fixed})')
+          if any(item["Severity"] == "CRITICAL" or item.get("FixedVersion") for item in findings):
+              raise SystemExit("The image has a critical or a fixable high-severity finding.")
+          print(f"Reported {len(findings)} high-severity package findings without a vendor fix.")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: server-trivy-advisories
+          path: ${{ runner.temp }}/shelfspace-trivy.json
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: inputs['save-image']
+        with:
+          name: validated-linux-amd64-image
+          path: ${{ runner.temp }}/shelfspace-image.tar
+          compression-level: 0
+          retention-days: 1

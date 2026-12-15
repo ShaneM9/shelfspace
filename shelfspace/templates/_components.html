@@ -16,6 +16,19 @@
 
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 
+{% macro settings_identifier(value) -%}
+  {%- for segment in value.split('/') -%}
+    {{- segment -}}{% if not loop.last %}/<wbr>{% endif %}
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro settings_messages() %}
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+  <p class="settings-feedback {{ category if category in ('success', 'warning', 'error') else 'info' }}"
+     role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+  {% endfor %}
+{% endmacro %}
+
 {% macro blades(values) %}
 <nav class="blades" aria-label="Browse categories">
 {% for kind, label, count, link, assets in values %}
@@ -82,7 +95,9 @@
 {% macro app_footer() %}
 <footer class="footer">
   <a href="{{ url_for('main.about') }}">About and credits</a>
-  {% if capabilities.desktop_lifecycle == "available" %}
+  {% if owner_authenticated %}
+  <form action="{{ url_for('owner.logout') }}" method="post">{{ csrf() }}<button class="quiet">Sign out</button></form>
+  {% elif capabilities.desktop_lifecycle == "available" %}
   <form action="{{ url_for('main.exit_app') }}" method="post">{{ csrf() }}<button class="quiet">Exit Shelfspace</button></form>
   {% endif %}
 </footer>

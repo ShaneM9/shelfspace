@@ -31,7 +31,22 @@ def credentials(provider, form=None, remove=False):
     if profile.capabilities.browser_credential_management != "available":
         if remove or form is not None:
             raise ProviderError("Set provider credentials in the server environment.")
-        return {field: os.environ.get(f"SHELFSPACE_{provider.upper()}_{field.upper()}") for field in fields}
+        values = {}
+        for field in fields:
+            name = f"SHELFSPACE_{provider.upper()}_{field.upper()}"
+            path = os.environ.get(f"{name}_FILE")
+            if path:
+                try:
+                    with open(path, encoding="utf-8") as source:
+                        secret = source.read(4097).rstrip("\r\n")
+                    if not secret or len(secret) > 4096:
+                        raise ValueError
+                except (OSError, ValueError) as exc:
+                    raise ProviderError("A configured provider credential file is unavailable or invalid.") from exc
+                values[field] = secret
+            else:
+                values[field] = os.environ.get(name)
+        return values
 
     from . import desktop_credentials
 
@@ -323,11 +338,11 @@ class TMDB:
 
 
 class ProviderService:
-    def __init__(self, root):
+    def __init__(self, root, version):
         from .libretro import Libretro
         from .open_providers import TVmaze, Wikidata
 
-        self.adapters = {adapter.name: adapter for adapter in (IGDB(), TMDB(), TVmaze(), Wikidata(), Libretro(root))}
+        self.adapters = {adapter.name: adapter for adapter in (IGDB(), TMDB(), TVmaze(version), Wikidata(version), Libretro(root))}
         self.cache = {}
         self.thumbnails = {}
         self.cache_lock = threading.RLock()

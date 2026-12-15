@@ -6,7 +6,7 @@
 {% if messages %}
 <aside class="settings-notices" aria-label="Settings notifications">
 {% for category, message in messages %}
-<div class="notice {{ category }}">
+<div class="notice settings-feedback {{ category if category in ('success', 'warning', 'error') else 'info' }}">
   <p role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
   <button type="button" class="quiet" data-dismiss-settings-notice aria-label="Dismiss notification">&times;</button>
 </div>
@@ -19,9 +19,17 @@
 <div class="page-heading settings-heading"><div><a href="{{ url_for('main.home') }}" class="crumb">← Home</a><h1>Settings</h1></div></div>
 <div class="settings-layout">
 <nav class="settings-nav" aria-label="Settings sections">
-<a href="#preferences">General and appearance</a><a href="#platforms">Platforms</a><a href="#formats">Formats</a><a href="#integrations">Metadata Providers</a><a href="#storage">Storage and maintenance</a><a href="#backup">Backup and restore</a><a href="{{ url_for('main.about') }}">About and credits</a>
+  <a href="#preferences">General and appearance</a>
+  <a href="#platforms">Platforms</a>
+  <a href="#formats">Formats</a>
+  <a href="#integrations">Metadata Providers</a>
+  <a href="#storage">Storage and maintenance</a>
+  <a href="#backup">Backup and restore</a>
+  {% if owner_authenticated %}<a href="#account">Owner account</a>{% endif %}
+  <a href="{{ url_for('updates.page') }}">Software Updates</a>
+  <a href="{{ url_for('main.about') }}">About and credits</a>
 </nav>
-<div>
+<div class="settings-content">
 <section class="settings-card" id="preferences">
 <h2>General and appearance</h2>
 <form action="{{ url_for('main.save_preferences') }}" method="post" data-dirty>
@@ -118,16 +126,50 @@
 <label>Maintenance action<select name="action"><option value="temp">Clear temporary caches</option><option value="orphans">Remove unreferenced titles and artwork</option><option value="thumbnails">Rebuild thumbnails</option><option value="screenshots">Delete optional screenshots</option><option value="tmdb">Clear cached TMDB metadata and artwork</option></select></label>
 <label class="check"><input type="checkbox" name="confirm" value="yes" required>Confirm action</label><button class="button secondary">Run</button></form>
 </section>
-<section class="settings-card" id="backup"><h2>Backup and restore</h2>
-<p>Move a collection between Shelfspace installations with a portable archive.</p>
-<p><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Shelfspace Transfer</a></p>
-<div class="actions"><form action="{{ url_for('main.backup') }}" method="post">{{ ui.csrf() }}<button class="button">Create portable backup</button></form>
-<a class="button secondary" href="{{ url_for('main.export',extension='json') }}">Export JSON</a><a class="button secondary" href="{{ url_for('main.export',extension='csv') }}">Export CSV</a></div>
-<form action="{{ url_for('main.restore_backup') }}" method="post" enctype="multipart/form-data" class="inline-form">{{ ui.csrf() }}
-<label>Shelfspace backup<input type="file" name="backup" accept=".zip" required></label>
-<label class="check"><input type="checkbox" name="confirm" value="yes" required>Replace collection with this backup</label>
-<button class="button danger">Restore backup</button></form>
-<p class="muted">Shelfspace saves a copy of your current collection before restoring.</p>
+<section class="settings-card" id="backup">
+  <h2>Backup and restore</h2>
+  <div class="settings-subsection">
+    <h3 class="settings-minor-heading">Move your collection</h3>
+    <p>Transfer a portable collection archive between Shelfspace installations.</p>
+    <div class="settings-actions"><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Shelfspace Transfer</a></div>
+  </div>
+  <div class="settings-subsection">
+    <h3 class="settings-minor-heading">Back up or export</h3>
+    <div class="settings-actions">
+      <form action="{{ url_for('main.backup') }}" method="post">{{ ui.csrf() }}<button class="button" type="submit">Create portable backup</button></form>
+      <a class="button secondary" href="{{ url_for('main.export',extension='json') }}">Export JSON</a>
+      <a class="button secondary" href="{{ url_for('main.export',extension='csv') }}">Export CSV</a>
+    </div>
+  </div>
+  <div class="settings-subsection">
+    <h3 class="settings-minor-heading">Restore a ZIP backup</h3>
+    <p class="muted">Shelfspace saves a copy of your current collection before restoring.</p>
+    <form action="{{ url_for('main.restore_backup') }}" method="post" enctype="multipart/form-data" class="settings-form">
+      {{ ui.csrf() }}
+      <label>Shelfspace backup<input type="file" name="backup" accept=".zip" required></label>
+      <label class="check"><input type="checkbox" name="confirm" value="yes" required> <span>Replace collection with this backup</span></label>
+      <div class="settings-actions"><button class="button danger" type="submit">Restore backup</button></div>
+    </form>
+  </div>
+</section>
+{% if owner_authenticated %}
+<section class="settings-card" id="account">
+  <div class="settings-card-heading"><h2>Owner account</h2></div>
+  <div class="settings-actions"><a class="button secondary" href="{{ url_for('owner.change_password') }}">Change owner password</a></div>
+</section>
+{% endif %}
+<section class="settings-card" id="software-updates">
+  <div class="settings-card-heading">
+    <h2>Software Updates</h2>
+    {% if update_notice %}<span class="settings-badge success">Update available</span>{% endif %}
+  </div>
+  {% if update_notice %}<p>Version <strong class="settings-identifier">{{ update_notice.version }}</strong> is available.</p>{% endif %}
+  <div class="settings-actions">
+    <a class="button secondary" href="{{ url_for('updates.page') }}">Software Updates</a>
+    {% if update_notice %}
+    <form method="post" action="{{ url_for('updates.dismiss') }}">{{ ui.csrf() }}<button class="quiet" type="submit">Dismiss</button></form>
+    {% endif %}
+  </div>
 </section>
 </div></div>
 {% endblock %}

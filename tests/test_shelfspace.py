@@ -341,3 +341,44 @@ def test_tmdb_expiry_preserves_independent_data(app, client, submit, monkeypatch
         assert not item.title.genres and not item.title.external
         assert item.title.release_year == 2005
         assert not db.session.scalars(select(Artwork).where(Artwork.source == "tmdb")).all()
+
+
+def test_legacy_restore_rejects_extra_schema_before_integrity_checks(client, submit, tmp_path, monkeypatch):
+    import sqlite3
+    from contextlib import closing
+    from zipfile import ZipFile
+
+    location = add(submit, "Keep this title")
+    legitimate = submit("/settings/backup")
+    with ZipFile(io.BytesIO(legitimate.data)) as backup:
+        fixture = tmp_path / "fixture.sqlite3"
+        fixture.write_bytes(backup.read("shelfspace.sqlite3"))
+        manifest = backup.read("manifest.json")
+    legitimate.close()
+    with closing(sqlite3.connect(fixture)) as database:
+        database.execute("CREATE VIEW unexpected AS SELECT key FROM app_settings")
+        database.commit()
+
+    upload = io.BytesIO()
+    with ZipFile(upload, "w") as archive:
+        archive.writestr("manifest.json", manifest)
+        archive.write(fixture, "shelfspace.sqlite3")
+    upload.seek(0)
+    statements = []
+    connect = sqlite3.connect
+
+    def trace_staged_db(path, *args, **kwargs):
+        connection = connect(path, *args, **kwargs)
+        if "/temporary/" in str(path) and "shelfspace.sqlite3" in str(path):
+            connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", trace_staged_db)
+    response = submit("/settings/restore", {"backup": (upload, "legacy.zip"), "confirm": "yes"})
+    assert response.status_code == 302
+    with client.session_transaction() as session:
+        assert any("The backup could not be restored." in message for _, message in session["_flashes"])
+    assert client.get(location).status_code == 200
+    assert "PRAGMA trusted_schema=OFF" in statements
+    assert any("FROM sqlite_schema" in statement for statement in statements)
+    assert not any("quick_check" in statement or "foreign_key_check" in statement for statement in statements)

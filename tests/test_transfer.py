@@ -26,6 +26,7 @@ from shelfspace.models import (CustomList, External, Format, Item, Membership, O
 from shelfspace import transfer_activation, transfer_archive
 from shelfspace.transfer_activation import MARKER
 from shelfspace.transfer_archive import DB_NAME
+from shelfspace.version import VERSIONS
 
 TRANSFER = "/settings/transfer"
 SECRET = "private-token-must-not-survive"
@@ -120,9 +121,14 @@ def collection(app, client):
 
 
 @pytest.mark.parametrize(("origin", "destination"), list(product(Edition, repeat=2)))
-def test_complete_transfer(profiles, origin, destination, tmp_path):
+def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch):
+    monkeypatch.setitem(VERSIONS, "desktop", "0.4.1")
+    monkeypatch.setitem(VERSIONS, "server", "0.8.0-rc.2")
     source, client = profiles("origin", origin)
     target, receiver = profiles("destination", destination)
+    assert VERSIONS[origin].encode() in client.get("/about").data
+    assert VERSIONS[destination].encode() in receiver.get("/about").data
+    assert f"Shelfspace/{VERSIONS[origin]}" in source.extensions["providers"].adapters["wikidata"].user_agent
     owner, movie, tv, wish, art = collection(source, client)
     before_rows = snapshot_rows(source)
     entry(receiver, "Previous collection")
@@ -137,7 +143,9 @@ def test_complete_transfer(profiles, origin, destination, tmp_path):
     with ZipFile(io.BytesIO(archive)) as verified:
         data = verified.read(DB_NAME)
         assert SECRET.encode() not in data and b"C:/private/media" not in data
-        assert json.loads(verified.read("manifest.json"))["source_edition"] == origin.value
+        manifest = json.loads(verified.read("manifest.json"))
+        assert manifest["source_edition"] == origin.value
+        assert manifest["source_version"] == VERSIONS[origin]
 
     ready = preview(target, receiver, archive)
     assert ready.preview.counts == {"game": 1, "movie": 1, "tv": 1, "wishlist": 1, "lists": 1}

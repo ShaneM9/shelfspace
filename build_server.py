@@ -5,11 +5,12 @@ from runpy import run_path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
-APP_VERSION = run_path(str(ROOT / "shelfspace/version.py"))["APP_VERSION"]
+SERVER_VERSION = run_path(str(ROOT / "shelfspace/version.py"))["version_for"]("server")
 INCLUDE = (
     "server.py", "requirements-common.txt", "requirements-server.txt", "LICENSE", "THIRD_PARTY.md",
     "SERVER_EDITION.md", "STAGE_5A.md", "DATABASE_SCHEMA.md", "README.md", "API_SETUP.md", "ANALYTICS.md",
-    "DEVELOPMENT_STATUS.md", "STAGE_5B.md", "TRANSFER.md", "shelfspace/*.py", "shelfspace/static/*.*", "shelfspace/templates/*.html",
+    "DEVELOPMENT_STATUS.md", "STAGE_5B.md", "STAGE_5C.md", "TRANSFER.md", "RELEASING.md",
+    "SECURITY_ASSESSMENT.md", "STAGE_5D_RUNBOOK.md", "STAGE_5C_1.md", "shelfspace/*.py", "shelfspace/static/*.*", "shelfspace/templates/*.html",
     "migrations/alembic.ini", "migrations/env.py", "migrations/script.py.mako", "migrations/versions/*.py",
 )
 DESKTOP_ONLY = ROOT / "shelfspace/desktop_credentials.py"
@@ -25,6 +26,6 @@ def build(destination):
 
 
 if __name__ == "__main__":
-    target = ROOT / "dist" / f"shelfspace-server-{APP_VERSION}.zip"
+    target = ROOT / "dist" / f"shelfspace-server-{SERVER_VERSION}.zip"
     build(target)
     print(target)

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zipfile import BadZipFile
 
-from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
+from flask import abort, current_app, flash, g, redirect, render_template, request, send_file, session, url_for
 
 from .backups import database_file, schema_head
 from .editions import EDITIONS, Edition
@@ -42,6 +42,8 @@ def go_to_transfer():
 
 
 def owner():
+    if identity := g.get("owner_identity"):
+        return identity
     if "transfer_owner" not in session:
         session["transfer_owner"] = secrets.token_urlsafe(32)
     return session["transfer_owner"]
@@ -77,9 +79,10 @@ def delete_directory(path):
 
 
 def prune():
+    store = current_app.extensions.get("owner_store")
     for kind in ("import", "export"):
         active = draft(kind)
-        if active and active.expires <= time.monotonic():
+        if active and (active.expires <= time.monotonic() or store and not store.active(active.owner)):
             delete_directory(active.directory)
             set_draft(kind, None)
     protected = {active.directory for kind in ("import", "export") if (active := draft(kind))}
@@ -210,7 +213,7 @@ def transfer_activate():
             return problem(error, "import the collection"), 503
         flash(problem(error, "import the collection"), "error")
     else:
-        flash(f"Collection imported. The previous collection was saved as {backup}.")
+        flash(f"Collection imported. The previous collection was saved as {backup}.", "success")
     finally:
         set_draft("import", None)
         delete_directory(active.directory)

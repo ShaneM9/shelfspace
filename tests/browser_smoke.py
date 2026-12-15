@@ -131,6 +131,36 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             assert header_box["x"] == 0
             assert header_box["width"] == page.evaluate("document.documentElement.clientWidth")
             assert settings_heading.locator("h1").bounding_box()["x"] == page.locator(".settings-layout").bounding_box()["x"]
+            page.get_by_role("navigation", name="Settings sections").get_by_role("link", name="Software Updates").click()
+            expect(page.get_by_role("heading", name="Software Updates")).to_be_visible()
+            expect(page.get_by_text("ShaneM9/shelfspace", exact=True)).to_be_visible()
+            expect(page.get_by_role("button", name="Check for updates")).to_be_enabled()
+            if server_archive:
+                expect(page.get_by_role("link", name="Manual deployment and rollback")).to_be_visible()
+                polls = []
+
+                def restarting(route):
+                    polls.append(route.request.url)
+                    if len(polls) == 1:
+                        route.abort("connectionrefused")
+                    else:
+                        route.fulfill(json={"checking": False, "updater": {"connected": True, "busy": False}})
+
+                def poll_on_entry(route):
+                    response = route.fetch()
+                    body = response.text().replace('data-update-poll="no"', 'data-update-poll="yes"')
+                    route.fulfill(response=response, body=body)
+
+                page.route("**/api/updates/status", restarting)
+                page.route("**/settings/updates", poll_on_entry, times=1)
+                page.reload()
+                expect(page.locator("[data-update-live]")).to_contain_text("Waiting to reconnect")
+                expect(page.locator("[data-update-poll]")).to_have_attribute("data-update-poll", "no")
+                assert len(polls) == 2
+                page.unroute("**/api/updates/status", restarting)
+            else:
+                expect(page.get_by_text("Host updater", exact=True)).to_have_count(0)
+            page.goto(url + "/settings")
             page.get_by_role("link", name="Metadata Providers").click()
             preference_order = page.locator('[data-provider-panel="preference-order"] > summary')
             expect(preference_order).to_have_css("color", "rgb(196, 181, 253)")
@@ -397,12 +427,12 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             transfer_download.value.save_as(transferable)
             page.get_by_label("Shelfspace Transfer archive").set_input_files(transferable)
             page.get_by_role("button", name="Validate archive").click()
-            expect(page.get_by_text("Archive validated.", exact=False)).to_be_visible()
+            expect(page.get_by_text("Archive validated", exact=True)).to_be_visible()
             page.get_by_role("button", name="Cancel import").click()
             expect(page.get_by_text("Import cancelled.", exact=False)).to_be_visible()
             page.get_by_label("Shelfspace Transfer archive").set_input_files(transferable)
             page.get_by_role("button", name="Validate archive").click()
-            expect(page.get_by_text("Archive validated.", exact=False)).to_be_visible()
+            expect(page.get_by_text("Archive validated", exact=True)).to_be_visible()
             page.get_by_label("Replace the current collection").check()
             page.get_by_role("button", name="Replace collection").click()
             expect(page.get_by_text("Collection imported.", exact=False)).to_be_visible()

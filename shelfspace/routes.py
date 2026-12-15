@@ -69,6 +69,13 @@ def form_context(item=None, kind="game", status="owned"):
 
 @bp.get("/health")
 def health():
+    if current_app.config.get("SERVER_POLICY"):
+        root = current_app.config["DATA_DIR"]
+        ready = (not current_app.extensions.get("production_stopping")
+                 and not current_app.extensions["profile_access"].recovery_needed
+                 and (root / "shelfspace.sqlite3").is_file()
+                 and (root / "security.sqlite3").is_file())
+        return {"status": "ok" if ready else "unavailable"}, 200 if ready else 503
     return {"status": "ok", "application": current_app.config["EDITION_PROFILE"].name, "instance": current_app.config.get("INSTANCE")}
 
 

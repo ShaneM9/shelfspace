@@ -1,0 +1,40 @@
+services:
+  shelfspace:
+    image: ${SHELFSPACE_IMAGE:-shelfspace-se:local}
+    platform: linux/amd64
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 100s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 2g
+    tmpfs: ["/tmp:size=16m,mode=1777,nosuid,nodev,noexec"]
+    ports:
+      - "${SHELFSPACE_PUBLISH_IP:-127.0.0.1}:${SHELFSPACE_HOST_PORT:-8766}:8766"
+    environment:
+      SHELFSPACE_PUBLIC_URL: ${SHELFSPACE_PUBLIC_URL:-http://localhost:8766}
+      SHELFSPACE_TRUSTED_PROXY: ${SHELFSPACE_TRUSTED_PROXY:-}
+      SHELFSPACE_UPLOAD_MIB: ${SHELFSPACE_UPLOAD_MIB:-768}
+      SHELFSPACE_SESSION_HOURS: ${SHELFSPACE_SESSION_HOURS:-8}
+      SHELFSPACE_CHANNEL_TIMEOUT: ${SHELFSPACE_CHANNEL_TIMEOUT:-120}
+      SHELFSPACE_UPDATE_REPOSITORY: ${SHELFSPACE_UPDATE_REPOSITORY:-ShaneM9/shelfspace}
+      SHELFSPACE_LOG_LEVEL: ${SHELFSPACE_LOG_LEVEL:-INFO}
+    volumes:
+      - type: bind
+        source: ${SHELFSPACE_PROFILE_PATH:-./data}
+        target: /var/lib/shelfspace
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "server.py", "healthcheck"]
+      interval: 20s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"

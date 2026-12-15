@@ -17,7 +17,7 @@ from .editions import Edition
 from .transfer_data import (ART_LIMIT, DATABASE_LIMIT, MAX_ENTRIES, MIB, SCHEMAS, TransferError,
                             check_schema, inspect_collection, inspect_database, normalise, prepare_collection)
 from .snapshots import copy_database
-from .version import APP_VERSION
+from .version import version_for
 
 ARCHIVE_LIMIT = 768 * MIB
 EXPANDED_LIMIT = 2 * 1024 * MIB
@@ -257,7 +257,7 @@ def build_archive(root, database, directory, edition):
         raise TransferError("The collection is too large for a single Transfer archive.")
     require_space(directory, total + DIRECTORY_LIMIT)
     manifest = {
-        "format": FORMAT, "version": VERSION, "source_version": APP_VERSION, "source_edition": edition.value,
+        "format": FORMAT, "version": VERSION, "source_version": version_for(edition), "source_edition": edition.value,
         "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "schema": schema_head(),
         "entries": [vars(entry) for _, entry in files], "extensions": [],
     }

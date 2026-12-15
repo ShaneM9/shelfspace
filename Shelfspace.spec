@@ -13,12 +13,12 @@ from PyInstaller.utils.win32.versioninfo import (
 )
 
 root = Path(SPECPATH)
-app_version = run_path(str(root / "shelfspace/version.py"))["APP_VERSION"]
-release, _, prerelease = app_version.partition("-")
-binary_version = (*map(int, release.split(".")), int(prerelease.rsplit(".", 1)[-1]) if prerelease else 0)
+release_versions = run_path(str(root / "shelfspace/version.py"))
+app_version = release_versions["version_for"]("desktop")
+binary_version = release_versions["windows_file_version"]()
 windows_version = VSVersionInfo(
     ffi=FixedFileInfo(filevers=binary_version, prodvers=binary_version, mask=0x3F,
-                      flags=0x02 if prerelease else 0, OS=0x40004, fileType=0x01,
+                      flags=0x02 if "-" in app_version else 0, OS=0x40004, fileType=0x01,
                       subtype=0, date=(0, 0)),
     kids=[
         StringFileInfo([StringTable("040904B0", [
@@ -43,6 +43,7 @@ data_files = [
 a = Analysis(
     ["launcher.py"],
     datas=data_files,
+    excludes=["shelfspace.production", "shelfspace.server_policy", "shelfspace.server_security"],
     hiddenimports=collect_submodules("keyring.backends") + ["sqlalchemy.dialects.sqlite"],
 )
 pyz = PYZ(a.pure)

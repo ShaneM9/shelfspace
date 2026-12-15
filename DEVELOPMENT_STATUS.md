@@ -1,6 +1,6 @@
 # Development status
 
-Current release: **0.2.0-beta.1**. The [README roadmap](README.md#-beta-status-and-roadmap) lists proposed follow-up work.
+Current edition versions are defined in [version.py](shelfspace/version.py). The [README roadmap](README.md#-beta-status-and-roadmap) lists proposed follow-up work.
 
 ## Metadata provider revision
 
@@ -38,7 +38,7 @@ The reference images are ignored by Git and excluded from PyInstaller packaging.
 
 Synthetic tests exercise empty, incomplete, 1,000-entry and 10,000-entry collections. A local 10,000-entry check loaded Overview in about 0.16 seconds and Just for Fun in about 0.30 seconds. These timings measure server responses on one machine. Edge smoke coverage includes the analytics tabs, year sampling and title modals, slideshow keyboard navigation, reduced-motion settings, and viewport widths from 390 to 3,840 pixels.
 
-## Stage 5 ? The Collection Experience
+## Stage 5 · The Collection Experience
 
 Title details still use the shared item route from shelves, search, analytics, and remediation. The modal reserves five rendered lines for the overview and shows Read More only when it overflows. It uses the first local backdrop or a softly cropped cover. Personal details can be saved in place, while ownership, provenance, and artwork retain their existing controls.
 
@@ -59,3 +59,11 @@ See the [Stage 5A completion report](STAGE_5A.md) and [Server Edition guide](SER
 ## Stage 5B Shelfspace Transfer
 
 [Transfer](TRANSFER.md) exports a sanitised collection archive and stages imports with a compatibility preview, explicit replacement confirmation and crash recovery. Legacy ZIP backups remain supported. See the [Stage 5B report](STAGE_5B.md) for validation and remaining deployment work.
+
+## Stage 5C Server Edition containerisation
+
+[Server Edition](SERVER_EDITION.md) has an authenticated, non-root Linux AMD64 Docker target and local provisioning, recovery and update procedures. See the [Stage 5C report](STAGE_5C.md) for validation and the remaining NAS deployment work.
+
+## Stage 5C release readiness
+
+Desktop publishes a Windows release from `desktop-v*` tags. Server publishes a tested OCI image from `server-v*` tags. Both are validated against their independent edition versions and the main branch. The [release guide](RELEASING.md), [container security assessment](SECURITY_ASSESSMENT.md) and [Stage 5D runbook](STAGE_5D_RUNBOOK.md) cover the remaining approval and deployment checks.

@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}Software Updates &middot; Shelfspace{% endblock %}
+{% block notices %}{% endblock %}
+{% block content %}
+<div class="settings-workspace" data-update-status-url="{{ url_for('updates.status') }}"
+     data-update-host="{{ 'yes' if host.get('busy') else 'no' }}"
+     data-update-poll="{{ 'yes' if state.checking or (host.get('busy') and host.get('phase') != 'recovery_required') else 'no' }}">
+  <header class="settings-page-header">
+    <a class="crumb" href="{{ url_for('main.settings', _anchor='software-updates') }}">&larr; Settings</a>
+    <h1>Software Updates</h1>
+  </header>
+  {{ ui.settings_messages() }}
+  <section class="settings-card" aria-labelledby="update-status-heading">
+    <div class="settings-card-heading">
+      <h2 id="update-status-heading">Update status</h2>
+      <form method="post" action="{{ url_for('updates.check') }}">
+        {{ ui.csrf() }}
+        <button class="button" type="submit" {{ 'disabled' if state.checking }}>Check for updates</button>
+      </form>
+    </div>
+    <dl class="settings-metrics">
+      <div><dt>Installed version</dt><dd class="settings-identifier">{{ state.version }}</dd></div>
+      <div><dt>Release channel</dt><dd>{{ state.prefs.channel|capitalize }}</dd></div>
+      <div><dt>Last successful check</dt><dd>{% if state.checked %}<time class="settings-time" datetime="{{ state.checked.isoformat() }}"><span>{{ state.checked.strftime('%Y-%m-%d') }}</span> <span>{{ state.checked.strftime('%H:%M UTC') }}</span></time>{% else %}Never{% endif %}</dd></div>
+      {% if state.edition == 'server' %}
+      <div><dt>Host updater</dt><dd><span class="settings-badge {{ 'success' if host.connected else 'warning' }}">{{ 'Connected' if host.connected else 'Unavailable' }}</span></dd></div>
+      {% endif %}
+    </dl>
+    <dl class="settings-sources">
+      <div><dt>GitHub repository</dt><dd class="settings-identifier">{{ ui.settings_identifier(state.catalogue.source.repo) }}</dd></div>
+      {% if state.edition == 'server' %}
+      <div><dt>Container registry</dt><dd class="settings-identifier">{{ ui.settings_identifier(state.catalogue.source.image) }}</dd></div>
+      {% endif %}
+    </dl>
+    {% set host_phase = host.get('phase') %}
+    {% set status_tone = 'error' if host_phase in ('failed', 'recovery_required') else 'warning' if host_phase == 'recovered' else 'success' if host_phase in ('installed', 'downloaded') else 'info' %}
+    <p class="settings-feedback {{ 'info' if state.checking else status_tone }}" data-update-live role="status">{{ 'Checking for updates…' if state.checking else host.get('message', '') }}</p>
+    {% if state.error %}
+    <p class="settings-feedback error" role="alert">{{ state.error }}</p>
+    {% elif not state.release and not state.checking %}
+    {% if state.checked_current %}<p class="settings-feedback success"><strong>Up to date.</strong> No newer compatible release is available on this channel.</p>
+    {% else %}<p class="settings-feedback info">Check for updates to find compatible releases on this channel.</p>{% endif %}
+    {% endif %}
+  </section>
+  {% if state.release and not state.error %}
+  <section class="settings-card" aria-labelledby="update-release-heading">
+    <div class="settings-card-heading">
+      <div>
+        <h2 id="update-release-heading">Update available</h2>
+        <p class="settings-release-version"><strong class="settings-identifier">{{ state.release.version }}</strong> <span class="settings-badge success">Compatible</span></p>
+        <p class="muted">Published <time datetime="{{ state.release.published }}">{{ state.release.published[:10] }}</time> UTC</p>
+      </div>
+    </div>
+    <details class="settings-disclosure">
+      <summary>Release notes</summary>
+      {% if state.release.notes %}<p class="update-notes">{{ state.release.notes }}</p>{% endif %}
+      <a class="settings-text-link" href="{{ state.release.notes_url }}" rel="noopener noreferrer">View release on GitHub</a>
+    </details>
+    {% if state.edition == 'desktop' %}
+    <div class="settings-actions">
+      <a class="button" href="{{ state.release.download }}">Download Windows executable</a>
+      <a class="settings-text-link" href="{{ state.release.provenance_url }}">Publisher provenance</a>
+    </div>
+    {% elif host.connected and not host.busy %}
+    <form method="post" action="{{ url_for('updates.download') }}" class="settings-actions">
+      {{ ui.csrf() }}<input type="hidden" name="version" value="{{ state.release.version }}">
+      <button class="button secondary" type="submit">Download update</button>
+    </form>
+    <details class="settings-disclosure settings-install">
+      <summary>Download and install update</summary>
+      <form method="post" action="{{ url_for('updates.install') }}" class="settings-form">
+        {{ ui.csrf() }}<input type="hidden" name="version" value="{{ state.release.version }}">
+        <p class="settings-feedback warning">Shelfspace will take a verified backup before it restarts. Installation continues if you close this tab.</p>
+        <label>Owner password<input type="password" name="password" autocomplete="current-password" maxlength="128" required></label>
+        <label class="check"><input type="checkbox" name="confirm" value="install" required> <span>Install <span class="settings-identifier settings-version">{{ state.release.version }}</span> and restart Shelfspace</span></label>
+        <div class="settings-actions"><button class="button" type="submit">Confirm installation</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+  {% if state.edition == 'server' and not host.connected %}
+  <aside class="settings-card settings-guidance" aria-labelledby="update-manual-heading">
+    <div>
+      <h2 id="update-manual-heading">Install manually</h2>
+      <p class="muted">Use Docker Compose to install an update while the host updater is unavailable.</p>
+    </div>
+    <a class="button secondary" href="https://github.com/ShaneM9/shelfspace/blob/main/SERVER_EDITION.md#updates-and-rollback">Manual deployment and rollback</a>
+  </aside>
+  {% endif %}
+  <section class="settings-card" aria-labelledby="update-preferences-heading">
+    <div class="settings-card-heading"><h2 id="update-preferences-heading">Update preferences</h2></div>
+    <form method="post" action="{{ url_for('updates.preferences') }}" class="settings-form">
+      {{ ui.csrf() }}
+      <div class="settings-fields">
+        <label>Release channel<select name="channel">
+          <option value="stable" {{ 'selected' if state.prefs.channel == 'stable' }}>Stable</option>
+          <option value="beta" {{ 'selected' if state.prefs.channel == 'beta' }}>Beta</option>
+        </select></label>
+        {% if state.edition == 'server' %}
+        <label>Automatic checks<select name="interval">
+          {% for period in periods %}<option value="{{ period }}" {{ 'selected' if state.prefs.interval == period }}>{{ {0:'Off',6:'Every 6 hours',24:'Daily',168:'Weekly'}[period] }}</option>{% endfor %}
+        </select></label>
+        {% endif %}
+      </div>
+      {% if state.edition == 'server' and state.updater_dir %}
+      <label class="check"><input type="checkbox" name="auto_download" {{ 'checked' if state.prefs.auto_download }}> <span>Automatically download compatible images</span></label>
+      {% endif %}
+      <div class="settings-actions"><button class="button secondary" type="submit">Save preferences</button></div>
+    </form>
+  </section>
+  {% if state.edition == 'server' and host.get('history') %}
+  <section class="settings-card" aria-labelledby="update-history-heading">
+    <div class="settings-card-heading"><h2 id="update-history-heading">Update history</h2></div>
+    <ol class="settings-history">
+      {% for event in host.history %}
+      <li>
+        <div class="settings-history-meta">
+          {% if event.version %}<strong class="settings-identifier">{{ event.version }}</strong>{% endif %}
+          <time datetime="{{ event.at[:10] }}T{{ event.at[11:19] }}Z">{{ event.at }}</time>
+        </div>
+        <p>{{ event.message }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

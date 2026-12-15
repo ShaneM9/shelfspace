@@ -1,0 +1,133 @@
+name: Publish versioned Server Edition
+
+on:
+  push:
+    tags:
+      - 'server-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify-tag:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      revision: ${{ steps.release.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version=$(python3 shelfspace/version.py server --tag "$RELEASE_TAG")
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          printf 'version=%s\nrevision=%s\n' "$version" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  validate:
+    needs: verify-tag
+    uses: ./.github/workflows/server-container.yml
+    with:
+      save-image: true
+      source-revision: ${{ needs.verify-tag.outputs.revision }}
+    permissions:
+      contents: read
+
+  publish:
+    needs: [verify-tag, validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-linux-amd64-image
+          path: ${{ runner.temp }}
+      - name: Push the exact tested image
+        id: image
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_REVISION: ${{ needs.verify-tag.outputs.revision }}
+          RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_REVISION"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${RELEASE_VERSION}"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            printf 'Release tag already exists: %s\n' "$image" >&2
+            exit 1
+          fi
+          docker load --input "$RUNNER_TEMP/shelfspace-image.tar"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' shelfspace-se:validated)" = "$RELEASE_REVISION"
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' shelfspace-se:validated)" = "$RELEASE_VERSION"
+          docker tag shelfspace-se:validated "$image"
+          docker push "$image"
+          repository=${image%:*}
+          published=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image" |
+            awk -v prefix="$repository@" 'index($0, prefix) == 1 { print }')
+          digest=${published##*@}
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$published" == "$repository@$digest" ]]
+          printf 'repository=%s\ndigest=%s\n' "$repository" "$digest" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$published" >> "$GITHUB_STEP_SUMMARY"
+      - name: Attest the published image
+        id: provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.image.outputs.repository }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+      - name: Publish Server release metadata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_REVISION: ${{ needs.verify-tag.outputs.revision }}
+          RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
+          IMAGE_REPOSITORY: ${{ steps.image.outputs.repository }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          PROFILE_SCHEMA: ${{ needs.validate.outputs.profile-schema }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_REVISION"
+          cd "$RUNNER_TEMP"
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          env = os.environ
+          assert re.fullmatch(r"[0-9]{4}", env["PROFILE_SCHEMA"]) and env["PROFILE_SCHEMA"] >= "0004"
+          Path("shelfspace-server-update.json").write_text(json.dumps({
+              "format": 1, "edition": "server", "platform": "linux/amd64", "updater_protocol": 1,
+              "version": env["RELEASE_VERSION"],
+              "channel": "beta" if "-" in env["RELEASE_VERSION"] else "stable",
+              "repository": env["IMAGE_REPOSITORY"], "digest": env["IMAGE_DIGEST"],
+              "revision": env["RELEASE_REVISION"],
+              "notes_url": f"https://github.com/{env['GH_REPO']}/releases/tag/{env['RELEASE_TAG']}",
+              "min_profile_schema": "0004", "max_profile_schema": env["PROFILE_SCHEMA"],
+          }, indent=2) + "\n", encoding="utf-8")
+          PY
+          args=()
+          if [[ "$RELEASE_VERSION" == *-* ]]; then args+=(--prerelease); fi
+          cp "$PROVENANCE_BUNDLE" shelfspace-server-provenance.sigstore.json
+          gh release create "$RELEASE_TAG" shelfspace-server-update.json shelfspace-server-provenance.sigstore.json --verify-tag \
+            --title "Shelfspace Server $RELEASE_VERSION" --generate-notes --latest=false "${args[@]}"

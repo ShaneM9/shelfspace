@@ -13,7 +13,7 @@ Export and preview are private to the current browser session and remain availab
 
 Once the NAS has a compatible Server Edition deployment, save a Desktop export and open Transfer in the new Server Edition, using its configured persistent profile. Upload the archive from your browser and review the preview before confirming. Check lists, progress, artwork and analytics before retiring the original Desktop profile. You do not need to retrieve stored artwork or metadata again for the move. Normal provider retention still applies after import.
 
-Stage 5B's Server Edition preview remains loopback-only. NAS deployment, authenticated network access and container storage configuration are later stages.
+Use the authenticated [Server Edition Docker runtime](SERVER_EDITION.md) for LAN access. The source preview remains loopback-only. UGREEN volume paths and deployment are Stage 5D work.
 
 ## Transfer archives and backups
 

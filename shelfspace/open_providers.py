@@ -3,9 +3,11 @@ import re
 
 from .providers import ProviderError, Transport, date_fields, image_url_allowed, names
 
-from .version import APP_VERSION
+from .version import version_for
 
-USER_AGENT = f"Shelfspace/{APP_VERSION} (local media catalogue; https://github.com/ShaneM9/shelfspace)"
+
+def user_agent(version):
+    return f"Shelfspace/{version or version_for('desktop')} (local media catalogue; https://github.com/ShaneM9/shelfspace)"
 
 
 def text(value):
@@ -24,12 +26,13 @@ def poster(image, key):
 class TVmaze:
     name = "tvmaze"
 
-    def __init__(self):
+    def __init__(self, version=None):
         self.http = Transport(self.name, 1, 1)
+        self.user_agent = user_agent(version)
 
     def get(self, path, **params):
         return self.http.request("GET", f"https://api.tvmaze.com/{path}", params=params,
-                                 headers={"User-Agent": USER_AGENT})
+                                 headers={"User-Agent": self.user_agent})
 
     def test(self):
         self.get("search/shows", q="Twin Peaks")
@@ -123,12 +126,13 @@ def language_code(language):
 class Wikidata:
     name = "wikidata"
 
-    def __init__(self):
+    def __init__(self, version=None):
         self.http = Transport(self.name, 1, 1)
+        self.user_agent = user_agent(version)
 
     def get(self, endpoint, **params):
         response = self.http.request("GET", endpoint, params=params | {"format": "json", "maxlag": 5},
-                                     headers={"User-Agent": USER_AGENT})
+                                     headers={"User-Agent": self.user_agent})
         if "error" in response:
             raise ProviderError("Wikimedia is temporarily unable to serve this request.")
         return response

@@ -14,8 +14,8 @@
 <header class="topbar">
   <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static',filename='logo.svg') }}" alt="" width="39" height="39"><strong>Shelfspace</strong></a>
   <nav aria-label="Main navigation">
-    <a href="{{ url_for('main.search') }}" data-modal>{{ icon('search') }} <span>Search</span></a>
-    <a href="{{ url_for('main.settings') }}">{{ icon('settings') }} <span>Settings</span></a>
+    <a href="{{ url_for('main.search') }}" data-modal aria-label="Search">{{ icon('search') }} <span>Search</span></a>
+    <a href="{{ url_for('main.settings') }}" aria-label="Settings">{{ icon('settings') }} <span>Settings</span></a>
   </nav>
 </header>
 <main id="page-content">

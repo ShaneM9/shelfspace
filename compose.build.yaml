@@ -1,0 +1,5 @@
+services:
+  shelfspace:
+    build:
+      context: .
+      dockerfile: Dockerfile

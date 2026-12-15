@@ -1,10 +1,12 @@
 import hmac
 import logging
+import os
 import re
 import secrets
 import shutil
 import time
 from contextlib import nullcontext
+from dataclasses import replace
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -21,8 +23,13 @@ from .instance import instance_lock
 from .models import Setting, db
 from .profile_access import ProfileAccess
 from .schema import prepare_upgrade
-from .version import APP_VERSION
+from .version import version_for
 
+
+PUBLIC_SERVER_ASSETS = frozenset((
+    "app.css", "app.js", "analytics.css", "analytics.js", "chart.umd.min.js",
+    "chart-license.txt", "logo.svg", "logo.ico", "tmdb.svg",
+))
 
 TRANSFER_WRITES = {
     "main.transfer_export", "main.transfer_preview", "main.transfer_activate", "main.transfer_cancel",
@@ -49,11 +56,30 @@ def preferences():
 
 
 def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
-    profile = EDITIONS[Edition(edition)]
+    edition = Edition(edition)
+    profile = EDITIONS[edition]
+    app_version = version_for(edition)
+    policy = (config or {}).get("SERVER_POLICY")
+    if policy:
+        if edition != Edition.SERVER:
+            raise ValueError("Production authentication is available only in Server Edition.")
+        profile = replace(profile, capabilities=replace(
+            profile.capabilities, network_access="available", user_authentication="available"))
     app = Flask(__name__)
     app.request_class = ShelfspaceRequest
     data = Path((config or {}).get("DATA_DIR") or data_directory(edition)).resolve()
-    data.mkdir(parents=True, exist_ok=True)
+    store = None
+    if policy:
+        from .server_policy import MIB, SECURITY_DB, require_existing_profile
+        from .server_security import OwnerStore, configure_owner, require_owner
+        if data.is_relative_to(Path(app.static_folder).resolve()):
+            raise ValueError("The persistent profile must be outside the public static directory.")
+        require_existing_profile(data)
+        store = OwnerStore(data / SECURITY_DB)
+    else:
+        if (data / "security.sqlite3").exists():
+            raise RuntimeError("An authenticated Server Edition profile must use the production server launcher.")
+        data.mkdir(parents=True, exist_ok=True)
     for folder in (*ROLES.values(), "temporary", "backups"):
         (data / folder).mkdir(exist_ok=True)
     for temp in (data / "temporary").iterdir():
@@ -71,7 +97,11 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
     )
     app.config.update(config or {})
     app.config.update(DATA_DIR=data, TRUSTED_HOSTS=TRUSTED_HOSTS,
-                      EDITION=Edition(edition), EDITION_PROFILE=profile)
+                      EDITION=edition, EDITION_PROFILE=profile)
+    if policy:
+        app.config.update(TRUSTED_HOSTS=[policy.hostname], MAX_CONTENT_LENGTH=policy.upload_bytes + MIB,
+                          DEBUG=False, PROPAGATE_EXCEPTIONS=False)
+        configure_owner(app, policy, store)
     db.init_app(app)
     migrations = Path(__file__).resolve().parent.parent / "migrations"
     Migrate(app, db, directory=str(migrations), render_as_batch=True)
@@ -104,6 +134,8 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
     handler = RotatingFileHandler(data / "shelfspace.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     app.logger.addHandler(handler)
+    if policy:
+        app.logger.setLevel(policy.log_level)
 
     from .routes import bp
     from . import transfer_routes
@@ -111,8 +143,14 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
     from .demo import demo_command
 
     app.register_blueprint(bp)
+    from .update_routes import UpdateManager, bp as updates_blueprint
+    from .update_ipc import MAINTENANCE
+    configured_updater = os.environ.get("SHELFSPACE_UPDATER_DIR") if policy else None
+    updater_dir = Path(configured_updater) if configured_updater else None
+    updates = app.extensions["updates"] = UpdateManager(data, edition, updater_dir)
+    app.register_blueprint(updates_blueprint)
     app.cli.add_command(demo_command)
-    app.extensions["providers"] = ProviderService(data)
+    app.extensions["providers"] = ProviderService(data, app_version)
     app.extensions["storage_lock"] = RLock()
     access = app.extensions["profile_access"] = ProfileAccess()
     from .analytics_storage import StorageAnalysis
@@ -125,33 +163,58 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
 
     @app.before_request
     def protect():
-        if not re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?", request.host):
+        mutation = request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        public = request.endpoint in {"static", "main.health"}
+        if policy:
+            if request.endpoint == "static" and (request.view_args or {}).get("filename") not in PUBLIC_SERVER_ASSETS:
+                return "Not found.", 404
+            if not policy.permits_request(request, health=request.endpoint == "main.health"):
+                return "Request does not match the configured Shelfspace origin.", 400
+            if app.extensions.get("production_stopping") and request.endpoint != "main.health":
+                return "Shelfspace is shutting down.", 503
+            if not public:
+                denial = require_owner(store)
+                if denial is not None:
+                    return denial
+            if mutation and not policy.permits_mutation(request):
+                abort(403)
+            if request.endpoint and request.endpoint.startswith(("owner.", "updates.")):
+                request.max_content_length = 16 * 1024
+                request.max_form_parts = 8
+        elif not re.fullmatch(r"(?:127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?", request.host):
             abort(400)
         if request.endpoint not in {"static", "main.health"}:
-            exclusive = request.endpoint in TRANSFER_WRITES or request.endpoint == "main.restore_backup"
+            exclusive = request.endpoint in TRANSFER_WRITES or request.endpoint in {"main.restore_backup", "updates.install"}
             if not access.acquire(exclusive):
                 if access.recovery_needed:
                     return "Restart Shelfspace to recover the previous collection.", 503
                 return "Shelfspace Transfer is busy. Try again when it finishes.", 503
             g.profile_access = exclusive
+            if updater_dir and (updater_dir / MAINTENANCE).exists():
+                if request.endpoint not in {"updates.page", "updates.status"}:
+                    return "Shelfspace is preparing a software update.", 503
         if request.endpoint == "main.transfer_preview":
             from .transfer_archive import ARCHIVE_LIMIT, MIB, require_space
-            request.max_content_length = ARCHIVE_LIMIT + MIB
+            request.max_content_length = min(app.config["MAX_CONTENT_LENGTH"], ARCHIVE_LIMIT + MIB)
+            if request.content_length and request.content_length > request.max_content_length:
+                abort(413)
             request.max_form_parts = 8
             request.environ["shelfspace.transfer_spool"] = data / "temporary"
             try:
                 require_space(data, (request.content_length or ARCHIVE_LIMIT) + 16 * MIB)
             except ValueError:
                 return "There is not enough free space to receive this Transfer archive.", 507
-        if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        if mutation:
             origin = request.headers.get("Origin")
-            if origin and origin != request.host_url.rstrip("/"):
+            if not policy and origin and origin != request.host_url.rstrip("/"):
                 abort(403)
             expected = session.get("csrf", "")
             supplied = request.headers.get("X-CSRF-Token") or request.form.get("csrf", "")
-            if not expected or not hmac.compare_digest(expected, supplied):
+            if not expected or not hmac.compare_digest(expected.encode("utf-8"), supplied.encode("utf-8")):
                 abort(403)
-        if request.endpoint not in {"static", "main.health", "main.transfer_page", "main.transfer_download", *TRANSFER_WRITES}:
+        if (not policy or g.get("owner_identity")) and not (request.endpoint or "").startswith("updates.") and request.endpoint not in {
+            "static", "main.health", "main.transfer_page", "main.transfer_download", *TRANSFER_WRITES
+        }:
             from .retention import expire_if_due
             expire_if_due()
 
@@ -172,13 +235,23 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
             "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
             "script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
         )
+        if policy:
+            response.headers["X-Frame-Options"] = "DENY"
+            response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+            if request.endpoint != "static":
+                response.headers["Cache-Control"] = "private, no-store"
+            if policy.secure and request.is_secure:
+                response.headers["Strict-Transport-Security"] = "max-age=31536000"
         return response
 
     @app.context_processor
     def context():
         from .provider_info import PROVIDERS
-        return {"csrf_token": csrf_token, "prefs": preferences(), "types": TYPES, "provider_info": PROVIDERS,
-                "app_version": APP_VERSION, "edition_profile": profile,
+        prefs = preferences() if not policy or g.get("owner_identity") else DEFAULTS
+        return {"csrf_token": csrf_token, "prefs": prefs, "types": TYPES, "provider_info": PROVIDERS,
+                "owner_authenticated": bool(policy and g.get("owner_identity")),
+                "app_version": app_version, "edition_profile": profile,
+                "update_notice": updates.release if updates.release and updates.release.version != updates.prefs["dismissed"] and not updates.error else None,
                 "capabilities": profile.capabilities}
 
     @app.errorhandler(400)

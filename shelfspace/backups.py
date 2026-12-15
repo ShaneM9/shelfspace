@@ -25,7 +25,7 @@ MAX_RESTORE = 8 * 1024 ** 3
 
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
-SCHEMA_SQL = "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL"
+SCHEMA_SQL = "SELECT type, name, tbl_name, sql FROM sqlite_schema"
 
 
 def schema_head():
@@ -116,42 +116,45 @@ def restore(upload, pre_restore):
         snapshot = folder / "shelfspace.sqlite3"
         with archive.open(snapshot.name) as source, snapshot.open("wb") as target:
             shutil.copyfileobj(source, target)
-        with sqlite3.connect(snapshot) as source:
-            if source.execute("PRAGMA quick_check").fetchone()[0] != "ok" or revision(source) != archive_schema:
+        expected_schema = database_file()
+        if archive_schema != schema_head():
+            expected_schema = folder / "expected.sqlite3"
+            migrate_file(expected_schema, archive_schema)
+        with closing(sqlite3.connect(expected_schema.resolve().as_uri() + "?mode=ro", uri=True)) as expected:
+            expected_objects = set(expected.execute(SCHEMA_SQL))
+        with closing(sqlite3.connect(snapshot.resolve().as_uri() + "?mode=ro", uri=True)) as source:
+            source.execute("PRAGMA trusted_schema=OFF")
+            source.execute("PRAGMA query_only=ON")
+            # Reject imported schema objects before asking SQLite to inspect their contents.
+            objects = source.execute(SCHEMA_SQL + " LIMIT ?", (len(expected_objects) + 1,))
+            if set(objects) != expected_objects:
+                raise ValueError("The backup database schema differs from this installation.")
+            versions = source.execute("SELECT version_num FROM alembic_version LIMIT 2").fetchall()
+            if versions != [(archive_schema,)] or source.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
                 raise ValueError("The backup database failed validation.")
             if source.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("The backup has invalid database references.")
-            found = dict(source.execute("SELECT path, digest FROM artwork_assets"))
-            if found != assets:
+            if dict(source.execute("SELECT path, digest FROM artwork_assets")) != assets:
                 raise ValueError("The backup database and artwork manifest disagree.")
-            expected_schema = database_file()
-            if archive_schema != schema_head():
-                expected_schema = folder / "expected.sqlite3"
-                migrate_file(expected_schema, archive_schema)
-            with sqlite3.connect(expected_schema) as expected:
-                if set(source.execute(SCHEMA_SQL)) != set(expected.execute(SCHEMA_SQL)):
-                    raise ValueError("The backup database schema differs from this installation.")
-            expected.close()
-            if archive_schema != schema_head():
-                migrate_file(snapshot, schema_head())
-            for path, digest in assets.items():
-                entry = archive.getinfo(f"artwork/{path}")
-                if entry.file_size > 20 * 1024 * 1024:
-                    raise ValueError("The backup contains an oversized artwork file.")
-                content = archive.read(entry)
-                if hashlib.sha256(content).hexdigest() != digest:
-                    raise ValueError("The backup contains damaged artwork.")
-                staged = folder / digest
-                staged.write_bytes(content)
+        if archive_schema != schema_head():
+            migrate_file(snapshot, schema_head())
+        for path, digest in assets.items():
+            entry = archive.getinfo(f"artwork/{path}")
+            if entry.file_size > 20 * 1024 * 1024:
+                raise ValueError("The backup contains an oversized artwork file.")
+            content = archive.read(entry)
+            if hashlib.sha256(content).hexdigest() != digest:
+                raise ValueError("The backup contains damaged artwork.")
+            staged = folder / digest
+            staged.write_bytes(content)
 
-            make_backup(pre_restore)
-            for path, digest in assets.items():
-                dest = root / path
-                if not dest.exists():
-                    shutil.copyfile(folder / digest, dest)
-                elif hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
-                    raise ValueError("Existing artwork conflicts with the backup.")
-        source.close()
+        make_backup(pre_restore)
+        for path, digest in assets.items():
+            dest = root / path
+            if not dest.exists():
+                shutil.copyfile(folder / digest, dest)
+            elif hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
+                raise ValueError("Existing artwork conflicts with the backup.")
         db.session.remove()
         copy_database(snapshot, database_file())
         db.engine.dispose()

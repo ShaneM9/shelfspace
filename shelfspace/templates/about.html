@@ -5,7 +5,11 @@
 <div class="settings-card">
 {% if capabilities.server_administration == "available" %}
 <h2>Server runtime</h2>
+{% if capabilities.network_access == "available" %}
+<p>Authenticated Server Edition. Manage the process from its container or process manager.</p>
+{% else %}
 <p>Local browser access. Stop the process from its terminal or process manager.</p>
+{% endif %}
 {% endif %}
 <h2>Metadata providers</h2>
 <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer"><img width="160" src="{{ url_for('static', filename='tmdb.svg') }}" alt="The Movie Database"></a>

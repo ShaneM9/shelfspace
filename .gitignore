@@ -52,7 +52,9 @@ instance.lock
 *.db-*
 *.log
 *.log.*
+*.shelfspace
 *.zip
+*.tar
 *.7z
 *.tar.gz
 *.csv

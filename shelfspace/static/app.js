@@ -726,3 +726,35 @@ window.addEventListener("pageshow", () => {
     form.querySelector('button[type="submit"]').disabled = false;
   }
 });
+
+const updatePanel = document.querySelector("[data-update-status-url]");
+if (updatePanel?.dataset.updatePoll === "yes") {
+  const notice = updatePanel.querySelector("[data-update-live]");
+  const deadline = Date.now() + 25 * 60 * 1000;
+  let waitingForHost = updatePanel.dataset.updateHost === "yes";
+  async function pollUpdate() {
+    try {
+      const response = await fetch(updatePanel.dataset.updateStatusUrl, {
+        cache: "no-store", signal: AbortSignal.timeout(5000)
+      });
+      if (response.status === 401) {
+        notice.textContent = "Sign in again to view the update result.";
+        return;
+      }
+      if (!response.ok) throw new Error("Waiting for Shelfspace");
+      const status = await response.json();
+      waitingForHost ||= status.updater.busy === true;
+      if (waitingForHost && !status.updater.connected) throw new Error("Waiting for the host updater");
+      if (!status.checking && !status.updater.busy) {
+        window.location.reload();
+        return;
+      }
+      notice.textContent = status.updater.message || "Checking for updates…";
+    } catch {
+      notice.textContent = "Shelfspace is restarting. Waiting to reconnect…";
+    }
+    if (Date.now() < deadline) window.setTimeout(pollUpdate, 2500);
+    else notice.textContent = "Automatic reconnection ended. Reopen Software Updates to see the result.";
+  }
+  window.setTimeout(pollUpdate, 2500);
+}

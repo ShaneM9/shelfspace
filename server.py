@@ -1,7 +1,8 @@
-"""Loopback-only Shelfspace SE process entry point."""
+"""Shelfspace SE entry point. The default remains a loopback preview."""
 
 import argparse
 import os
+import sys
 
 from waitress import create_server
 
@@ -36,11 +37,17 @@ def main():
                                max_request_body_size=app.config["MAX_CONTENT_LENGTH"], expose_tracebacks=False)
         host = f"[{args.host}]" if ":" in args.host else args.host
         print(f"Shelfspace: Server Edition is available at http://{host}:{args.port}", flush=True)
+        updates = app.extensions["updates"]
+        updates.schedule()
         try:
             server.run()
         finally:
+            updates.stopped.set()
             server.close()
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in {"serve", "init", "reset-password", "healthcheck"}:
+        from shelfspace.production import main as production
+        raise SystemExit(production(sys.argv[1:]))
     main()

@@ -1,0 +1,12 @@
+# Optional Linux host updater socket. Use with compose.yaml and a verified digest.
+services:
+  shelfspace:
+    environment:
+      SHELFSPACE_UPDATER_DIR: /run/shelfspace-updater
+    volumes:
+      - type: bind
+        source: ${SHELFSPACE_UPDATER_SOCKET_PATH:?Set the host updater socket directory}
+        target: /run/shelfspace-updater
+        read_only: true
+        bind:
+          create_host_path: false
