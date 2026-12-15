@@ -45,7 +45,7 @@ def main():
             return
         state.unlink(missing_ok=True)
         instance = secrets.token_urlsafe(18)
-        app = create_app({"INSTANCE": instance})
+        app = create_app({"DATA_DIR": data, "INSTANCE": instance, "PROFILE_LOCK_HELD": True})
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
             if os.name == "nt":
                 listener.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)

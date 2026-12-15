@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}Shelfspace Transfer &middot; Shelfspace{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <div>
+    <a class="crumb" href="{{ url_for('main.settings', _anchor='backup') }}">&larr; Settings</a>
+    <h1>Shelfspace Transfer</h1>
+    <p>Move your collection to another Shelfspace installation, including Server Edition.</p>
+  </div>
+</header>
+{% if recovered %}
+<div class="settings-card" role="status">Shelfspace recovered your previous collection after an interrupted import. The recovery backup is {{ recovered }}.</div>
+{% endif %}
+<section class="settings-card">
+  <h2>Export collection</h2>
+  <p>Take your titles, lists, progress, artwork and portable preferences with you. Provider credentials, local configuration and caches stay on this installation.</p>
+  <div class="actions">
+    <form action="{{ url_for('main.transfer_export') }}" method="post" data-transfer-status="Preparing and verifying your archive. This can take a few minutes.">
+      {{ ui.csrf() }}
+      <button class="button" type="submit">Prepare export</button>
+      <output role="status"></output>
+    </form>
+    {% if ready %}
+    <a class="button secondary" href="{{ url_for('main.transfer_download', token=ready.token) }}">Download .shelfspace archive</a>
+    {% endif %}
+  </div>
+</section>
+<section class="settings-card">
+  <h2>Import collection</h2>
+  {% if preview %}
+  <p>Archive validated. Review the collection before replacing this installation's data.</p>
+  <dl class="facts">
+    <div><dt>Source</dt><dd>{{ source_name }} {{ preview.manifest.source_version }}</dd></div>
+    <div><dt>Export date (UTC)</dt><dd>{{ preview.manifest.created_at.replace('T', ' ').rstrip('Z') }}</dd></div>
+    <div><dt>Archive format</dt><dd>Version {{ preview.manifest.version }} &middot; {{ '%.1f'|format(preview.size / 1048576) }} MiB</dd></div>
+    <div><dt>Compatibility</dt><dd>{% if preview.manifest.schema != schema_head %}Updated in staging from {{ preview.manifest.schema }} to {{ schema_head }}{% else %}Compatible schema {{ schema_head }}{% endif %}</dd></div>
+    <div><dt>Games</dt><dd>{{ preview.counts.game }}</dd></div>
+    <div><dt>Movies</dt><dd>{{ preview.counts.movie }}</dd></div>
+    <div><dt>TV</dt><dd>{{ preview.counts.tv }}</dd></div>
+    <div><dt>Wishlist entries</dt><dd>{{ preview.counts.wishlist }}</dd></div>
+    <div><dt>Custom lists</dt><dd>{{ preview.counts.lists }}</dd></div>
+    <div><dt>Artwork files</dt><dd>{{ preview.artwork_count }}</dd></div>
+  </dl>
+  {% if preview.ignored_extensions %}<p>Optional extensions skipped: {{ preview.ignored_extensions|join(', ') }}.</p>{% endif %}
+  <p><strong>This will replace the current collection.</strong> Shelfspace saves a recovery backup before applying the import.</p>
+  <p class="muted">Configure optional provider credentials and re-download any Libretro indexes on this installation after importing.</p>
+  <div class="actions">
+    <form action="{{ url_for('main.transfer_activate') }}" method="post" data-transfer-status="Backing up and replacing your collection. Keep Shelfspace running until this finishes.">
+      {{ ui.csrf() }}
+      <input type="hidden" name="token" value="{{ staged.token }}">
+      <label class="check"><input type="checkbox" name="confirm" value="replace" required> Replace the current collection</label>
+      <button class="button danger" type="submit">Replace collection</button>
+      <output role="status"></output>
+    </form>
+    <form action="{{ url_for('main.transfer_cancel') }}" method="post" data-transfer-status="Discarding the preview.">
+      {{ ui.csrf() }}
+      <input type="hidden" name="token" value="{{ staged.token }}">
+      <button class="button secondary" type="submit">Cancel import</button>
+      <output role="status"></output>
+    </form>
+  </div>
+  {% else %}
+  <p>Upload a .shelfspace archive to check its contents and compatibility before changing your collection.</p>
+  <form action="{{ url_for('main.transfer_preview') }}" method="post" enctype="multipart/form-data" class="inline-form" data-transfer-status="Uploading and validating your collection. This can take a few minutes.">
+    {{ ui.csrf() }}
+    <label>Shelfspace Transfer archive<input type="file" name="archive" accept=".shelfspace" required></label>
+    <button class="button" type="submit">Validate archive</button>
+    <output role="status"></output>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

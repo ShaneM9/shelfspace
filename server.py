@@ -31,7 +31,7 @@ def main():
     with instance_lock(data / "instance.lock") as acquired:
         if not acquired:
             raise SystemExit("Another Shelfspace process is using this data directory.")
-        app = create_app({"DATA_DIR": data}, edition=Edition.SERVER)
+        app = create_app({"DATA_DIR": data, "PROFILE_LOCK_HELD": True}, edition=Edition.SERVER)
         server = create_server(app, host=args.host, port=args.port, threads=6,
                                max_request_body_size=app.config["MAX_CONTENT_LENGTH"], expose_tracebacks=False)
         host = f"[{args.host}]" if ":" in args.host else args.host

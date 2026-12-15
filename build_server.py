@@ -9,7 +9,7 @@ APP_VERSION = run_path(str(ROOT / "shelfspace/version.py"))["APP_VERSION"]
 INCLUDE = (
     "server.py", "requirements-common.txt", "requirements-server.txt", "LICENSE", "THIRD_PARTY.md",
     "SERVER_EDITION.md", "STAGE_5A.md", "DATABASE_SCHEMA.md", "README.md", "API_SETUP.md", "ANALYTICS.md",
-    "DEVELOPMENT_STATUS.md", "shelfspace/*.py", "shelfspace/static/*.*", "shelfspace/templates/*.html",
+    "DEVELOPMENT_STATUS.md", "STAGE_5B.md", "TRANSFER.md", "shelfspace/*.py", "shelfspace/static/*.*", "shelfspace/templates/*.html",
     "migrations/alembic.ini", "migrations/env.py", "migrations/script.py.mako", "migrations/versions/*.py",
 )
 DESKTOP_ONLY = ROOT / "shelfspace/desktop_credentials.py"

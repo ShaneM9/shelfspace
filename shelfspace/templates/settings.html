@@ -119,6 +119,8 @@
 <label class="check"><input type="checkbox" name="confirm" value="yes" required>Confirm action</label><button class="button secondary">Run</button></form>
 </section>
 <section class="settings-card" id="backup"><h2>Backup and restore</h2>
+<p>Move a collection between Shelfspace installations with a portable archive.</p>
+<p><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Shelfspace Transfer</a></p>
 <div class="actions"><form action="{{ url_for('main.backup') }}" method="post">{{ ui.csrf() }}<button class="button">Create portable backup</button></form>
 <a class="button secondary" href="{{ url_for('main.export',extension='json') }}">Export JSON</a><a class="button secondary" href="{{ url_for('main.export',extension='csv') }}">Export CSV</a></div>
 <form action="{{ url_for('main.restore_backup') }}" method="post" enctype="multipart/form-data" class="inline-form">{{ ui.csrf() }}

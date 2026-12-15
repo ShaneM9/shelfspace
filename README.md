@@ -10,6 +10,10 @@ Catalogue the games, movies and TV you own or want. Keep multiple editions of a 
 
 Shelfspace is the desktop edition and runs offline for local collection management. [Shelfspace: Server Edition](SERVER_EDITION.md) provides a separate, loopback-only browser preview using the same collection tools. See the [Stage 5A report](STAGE_5A.md) for the architecture and portability roadmap.
 
+## Move a collection
+
+Use [Shelfspace Transfer](TRANSFER.md) to export a .shelfspace archive and validate it before replacing a collection on Desktop or Server Edition. The existing ZIP backup and restore options are also available in Settings.
+
 ## 🎬 Current features
 
 - Add and track your games, movies and tv shows - add your DVDs, Blu-rays, carts, and use the built-in API connections to grab publicly-available data and images

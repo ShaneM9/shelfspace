@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
+from contextlib import closing
+
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -16,6 +18,7 @@ from flask import current_app
 from .config import ROLES
 from .models import db
 from .provider_info import PROVIDERS
+from .snapshots import copy_database
 
 ASSET_PATH = re.compile(r"(?:%s)/[0-9a-f]{64}\.webp" % "|".join(ROLES.values()))
 MAX_RESTORE = 8 * 1024 ** 3
@@ -57,8 +60,8 @@ def make_backup(destination):
     root = current_app.config["DATA_DIR"]
     with tempfile.TemporaryDirectory(dir=root / "temporary") as tmp:
         snapshot = Path(tmp) / "shelfspace.sqlite3"
-        with sqlite3.connect(database_file()) as source, sqlite3.connect(snapshot) as target:
-            source.backup(target)
+        copy_database(database_file(), snapshot)
+        with closing(sqlite3.connect(snapshot)) as target:
             assets = list(target.execute("SELECT path, digest FROM artwork_assets"))
             version = revision(target)
             attributions = [
@@ -71,8 +74,6 @@ def make_backup(destination):
             ]
             image_credits = {path: json.loads(credit) for path, credit in target.execute(
                 "SELECT path, attribution FROM artwork_assets WHERE attribution IS NOT NULL") if credit}
-        source.close()
-        target.close()
         manifest = {"application": "Shelfspace", "format": 1, "schema": version,
                     "assets": {path: digest for path, digest in assets},
                     "metadata_attribution": attributions, "artwork_attribution": image_credits}
@@ -83,8 +84,9 @@ def make_backup(destination):
                 source_path = root / path
                 if not ASSET_PATH.fullmatch(path) or not source_path.is_file():
                     raise ValueError("A referenced artwork file is missing.")
-                if hashlib.sha256(source_path.read_bytes()).hexdigest() != digest:
-                    raise ValueError("A referenced artwork file has changed.")
+                with source_path.open("rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                        raise ValueError("A referenced artwork file has changed.")
                 archive.write(source_path, f"artwork/{path}")
 
 
@@ -149,9 +151,7 @@ def restore(upload, pre_restore):
                     shutil.copyfile(folder / digest, dest)
                 elif hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
                     raise ValueError("Existing artwork conflicts with the backup.")
-            db.session.remove()
-            with sqlite3.connect(database_file(), timeout=15) as live:
-                source.backup(live)
-            live.close()
         source.close()
+        db.session.remove()
+        copy_database(snapshot, database_file())
         db.engine.dispose()

@@ -712,3 +712,17 @@ function initializePlatforms(scope) {
 initializePlatforms(document);
 initializeShelf(document);
 initialize(document);
+
+
+document.addEventListener("submit", event => {
+  const form = event.target;
+  if (!form.matches("form[data-transfer-status]") || event.defaultPrevented) return;
+  form.querySelector("output").textContent = form.dataset.transferStatus;
+  form.closest("section").querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = true; });
+});
+window.addEventListener("pageshow", () => {
+  for (const form of document.querySelectorAll("form[data-transfer-status]")) {
+    form.querySelector("output").textContent = "";
+    form.querySelector('button[type="submit"]').disabled = false;
+  }
+});

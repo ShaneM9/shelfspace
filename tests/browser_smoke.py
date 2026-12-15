@@ -386,6 +386,26 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.get_by_label("Replace collection with this backup").check()
             page.get_by_role("button", name="Restore backup").click()
             expect(page.get_by_text("Backup restored.", exact=False)).to_be_visible()
+            page.get_by_role("link", name="Shelfspace Transfer", exact=True).click()
+            expect(page.get_by_role("heading", name="Shelfspace Transfer")).to_be_visible()
+            page.get_by_role("button", name="Prepare export").click()
+            expect(page.get_by_text("Your verified Shelfspace Transfer archive is ready to download.")).to_be_visible()
+            with page.expect_download() as transfer_download:
+                page.get_by_role("link", name="Download .shelfspace archive").click()
+            assert transfer_download.value.suggested_filename.endswith(".shelfspace")
+            transferable = Path(temporary) / "collection.shelfspace"
+            transfer_download.value.save_as(transferable)
+            page.get_by_label("Shelfspace Transfer archive").set_input_files(transferable)
+            page.get_by_role("button", name="Validate archive").click()
+            expect(page.get_by_text("Archive validated.", exact=False)).to_be_visible()
+            page.get_by_role("button", name="Cancel import").click()
+            expect(page.get_by_text("Import cancelled.", exact=False)).to_be_visible()
+            page.get_by_label("Shelfspace Transfer archive").set_input_files(transferable)
+            page.get_by_role("button", name="Validate archive").click()
+            expect(page.get_by_text("Archive validated.", exact=False)).to_be_visible()
+            page.get_by_label("Replace the current collection").check()
+            page.get_by_role("button", name="Replace collection").click()
+            expect(page.get_by_text("Collection imported.", exact=False)).to_be_visible()
             if server_archive:
                 expect(page.get_by_role("button", name="Exit Shelfspace")).to_have_count(0)
             else:

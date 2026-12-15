@@ -35,3 +35,7 @@ Enable each configured provider in Settings. The browser receives only status an
 - The Server bundle omits the desktop launcher, Windows metadata, PyInstaller tooling and Keyring adapter. The desktop executable omits Server's launcher and build tool. Both share Waitress and the core runtime dependencies.
 
 See [database compatibility](DATABASE_SCHEMA.md), [the Stage 5A report and Transfer proposal](STAGE_5A.md), and the [existing desktop instructions](README.md).
+
+## Import a collection
+
+Use [Shelfspace Transfer](TRANSFER.md) to bring an existing Desktop or Server collection into SE. Import replaces the selected profile after archive validation and a verified recovery backup. Keep the original profile until your collection and artwork are checked. Provider environment secrets and deployment configuration are managed separately.

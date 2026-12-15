@@ -16,7 +16,7 @@
 <section class="section">
 <div class="section-heading"><h2>Recently added</h2>{% if recent %}<a href="{{ url_for('main.random_item') }}">Pick a random title <span aria-hidden="true">↗</span></a>{% endif %}</div>
 {% if recent %}<div class="shelf-row home-shelf">{% for record in recent %}{{ ui.case(record) }}{% endfor %}</div>
-{% else %}<div class="empty inline-empty"><span>{{ ui.icon('lists') }}</span><div><strong>Your shelves are ready.</strong><p>Add a game, movie or TV series to get started.</p></div><a class="button secondary" href="{{ url_for('main.add_item') }}" data-modal>Add your first item</a></div>{% endif %}
+{% else %}<div class="empty inline-empty"><span>{{ ui.icon('lists') }}</span><div><strong>Your shelves are ready.</strong><p>Add a game, movie or TV series to get started.</p></div><a class="button secondary" href="{{ url_for('main.add_item') }}" data-modal>Add your first item</a><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Import an existing collection</a></div>{% endif %}
 </section>
 <section class="section">
 <link rel="stylesheet" href="{{ url_for('static', filename='analytics.css') }}">

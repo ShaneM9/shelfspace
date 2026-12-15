@@ -55,3 +55,7 @@ Validation used isolated SQLite profiles and local mock artwork. All 34 pytest t
 ## Stage 5A edition separation
 
 See the [Stage 5A completion report](STAGE_5A.md) and [Server Edition guide](SERVER_EDITION.md) for the loopback browser preview, the existing Desktop distribution and the proposed Shelfspace Transfer format.
+
+## Stage 5B Shelfspace Transfer
+
+[Transfer](TRANSFER.md) exports a sanitised collection archive and stages imports with a compatibility preview, explicit replacement confirmation and crash recovery. Legacy ZIP backups remain supported. See the [Stage 5B report](STAGE_5B.md) for validation and remaining deployment work.
