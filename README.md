@@ -4,35 +4,36 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-blue)
-[Desktop and Server versions](shelfspace/version.py)
+[![Version 0.2.0 beta 1](https://img.shields.io/badge/version-0.2.0--beta.1-violet)](shelfspace/version.py)
+
+[Desktop and Server versions](shelfspace/version.py) now live!
 
 Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
 
-Use Desktop Edition for local, offline collection management, or host Server Edition on your own machine or NAS to access your collection from a browser.
+Use 'Desktop Edition' for local, offline collection management, or host 'Server Edition' on your own machine or NAS to access your collection from a browser.
 
 ## 🎬 Current features
 
 - Add and track your games, movies and tv shows - add your DVDs, Blu-rays, carts, and use the built-in API connections to grab publicly-available data and images
-- View your collections in a shelf-like layout
 - Create and curate: Custom lists and a wishlist feature, and add titles to your favourites
-- Analytics dashboards to track your collection visually, see how big it is on-disk, estimate space requirements for digitizing content, and see what data is missing
-- It's a Wrap! Fun insights into your collecting habits, preferences, and see how your scoring and tastes compare to the community as a whole
-- Fully-realised settings and options to tailor the app to you
-- Simple SQLite database keeps track of everything for you
-- Check for compatible Stable or Beta releases in **Settings → Software Updates**. Desktop links to the Windows executable, and Server supports owner-confirmed installation through the optional Shelfspace Updater.
-- Use [Shelfspace Transfer](TRANSFER.md) to export a `.shelfspace` archive and validate it before replacing a collection on Desktop or Server Edition. The existing ZIP backup and restore options are also available in Settings. To move to Server Edition, export your library and import it into your new server profile.
+- Stats for Nerds! Analytics dashboards to track your collection visually, see how big it is on-disk, estimate space requirements for digitizing content, and see what data is missing
+- Just for Fun! Interesting insights into your collecting habits, preferences, and see how your scoring and tastes compare to the community as a whole
+- Fully-realised settings and options to tailor the app to you, back-up your collection, and import/export between Desktop and Server editions 
+- Simple, lightweight SQLite database keeps track of everything for you
+- Check for compatible Stable or Beta releases in **Settings → Software Updates**. Desktop Edition links to the Windows executable, and Server Edition supports owner-confirmed installation through the optional Shelfspace Updater.
+- Use [Shelfspace Transfer](TRANSFER.md) to export a `.shelfspace` archive and validate it before replacing a collection on either Desktop or Server Edition. The existing ZIP backup and restore options are also available in Settings. To move to Server Edition just export your library and import it into your new server profile.
 
 ## 🍿 Coming soon!
 
 - Jellyfin in Shelfspace: Server Edition for media playback in-app, and to track progress.
-- Multiple user accounts for Server Edition.
-- Improved visuals within Shelfspace Transfer, allowing you to see that, yes, it is actually doing something! Also some general UI/UX improvements to sort out any wonky bits
-- Improved modal layouts for Desktop collections, better consistency with layout where titles have long names etc.
+- Multiple user accounts for Server Edition - the whole family can track their collections, or just connect everyone to the same collection and track your watch-stats independently.
+- Improved visuals within Shelfspace Transfer, allowing you to see that, yes, it is actually doing something!
+- Improved modal layouts for Desktop collections; better consistency with layout where titles have long names etc.
 - "Series" splits for TV shows, with enhanced collection tracking and progress recording
-- Improved modal layout for Server Edition focusing on streaming content, with collection and title info nicely tucked away, but still readily available.
-- Of course we will continue to improve UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
+- Improved modal layout for Server Edition focusing on streaming your content, with collection and title info nicely tucked away, but still readily available.
+- Of course we will continue to tweak UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
 
-We've got big plans for Shelfspace. Heck, the intention is to use it as our daily-driver - our "Netflix-at-home" - with way better content, and no corpo ads to ruin the experience! - so you'll see all kinds of things popping up in the coming months.
+We've got big plans for Shelfspace. Heck, the intention is to use it as our daily-driver - our "Netflix-at-home" - just with way better content ;) and no corpo ads to ruin the experience! You'll see all kinds of things popping up in the coming months.
 
 ## 🚀 Get started on Windows
 
@@ -57,7 +58,7 @@ The executable is a single file you can copy to your desktop. You can also run `
 
 ## 🖥️ Server Edition
 
-Host your collection on a machine you control and open Shelfspace in a browser from your private network. The production edition runs in Docker and stores your profile in a directory on the host, so recreating the container keeps your collection and owner account.
+Host your collection on a machine you control and open Shelfspace in a browser from your private network. The production edition runs in Docker and stores your profile in a directory on the host, so even when recreating the container your collection and owner account persist.
 
 ### Current features
 
@@ -110,7 +111,7 @@ Analytics work offline and default to owned, unique titles. Switch to collection
 
 ## 🔎 Metadata and cover art
 
-TVmaze searches television and Wikidata searches games, films and TV without an account. For retro games, open **Settings → Metadata Providers → Libretro** and download the index for a supported platform. Installed indexes can be searched offline. IGDB and TMDB are optional and use your own credentials. You can choose artwork separately from metadata. [Provider setup, permissions and attribution](API_SETUP.md)
+TVmaze searches television and Wikidata searches games, films and TV without an account. For retro games, open **Settings → Metadata Providers → Libretro** and download the index for a supported platform. Installed indexes can be searched offline. IGDB and TMDB are optional and use your own credentials - just Google them and set up an account to use. You can choose artwork separately from metadata. [Provider setup, permissions and attribution](API_SETUP.md)
 
 ## 💾 Data and backups
 
