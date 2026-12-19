@@ -6,6 +6,9 @@ Shelfspace uses SQLite with foreign keys, WAL mode and a five-second busy timeou
 | --- | --- |
 | `media_titles`, `game_details`, `movie_details`, `tv_details` | Shared title metadata and one-to-one type-specific records |
 | `collection_items`, `television_ownership` | Separately owned or desired copies, copy attributes, ratings, progress and TV ownership scope |
+| `tv_seasons` | Per-copy season numbers, episode counts, watch status and optional provider episode details |
+| `tv_season_edits` | Local season posters and individual episode names, summaries and images |
+| `tv_season_artwork` | Provider image links to stored WebP assets by copy, season and episode |
 | `platforms`, `formats` | Seeded and custom browse and display preferences, case ratios, provider mappings and logo references |
 | `genres`, `media_genres` | Shared genre names and title associations |
 | `people`, `media_credits`, `companies`, `media_companies` | Role and order for normalised credits, with display text stored in the type-specific detail records |
@@ -29,6 +32,9 @@ Cover and thumbnail references are independent at title and edition level, and l
 - `0005` adds provider identity and source URLs to field provenance, external identifier data, and image attribution.
 
 - `0006` adds optional copy-level progress fields and normalises selected game and television progress statuses.
+- `0007` adds `tv_seasons` keyed by collection item and season number. Existing TV ownership selections and series metadata remain intact. TV and game details gain optional age classifications. The nullable `watch_position_seconds` and `watch_duration_seconds` columns on `collection_items` are reserved for playback. Changing manual progress leaves both untouched.
+- `0008` adds `tv_season_edits` for local edits keyed by collection item, season and episode. Episode zero identifies the season poster. Provider expiry leaves these edits intact.
+- `0009` adds `tv_season_artwork` without changing any existing seasons or edits. Episode zero is a poster. Other rows are stills. Links are removed with their season or expired artwork. Browsing reads only local assets, with uploads taking priority.
 
 Libretro platform data and conditional request validators live in a separate `libretro-catalogue.sqlite3` file. A platform refresh replaces only its index rows after parse validation. It does not write to the collection database.
 

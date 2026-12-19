@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% set label = 'Season %02d'|format(card.number) %}
+{% block title %}{{ label }} · {{ item.title.title }} · Shelfspace{% endblock %}
+{% block content %}
+<article class="title-page season-page">
+  {{ ui.backdrop(item) }}
+  <a class="crumb" href="{{ url_for('main.item',item_id=item.id) }}#seasons">← {{ item.title.title }}</a>
+  <h1>{{ label }}</h1>
+  <details class="season-edit" {{ 'open' if not count }}>
+    <summary>Season details</summary>
+    <form class="inline-form" method="post" enctype="multipart/form-data" action="{{ url_for('main.add_season',item_id=item.id) }}">
+      {{ ui.csrf() }}<input type="hidden" name="edit" value="yes"><input type="hidden" name="number" value="{{ card.number }}">
+      {% include "_season_fields.html" %}
+    <button class="button secondary">Save season</button>
+    </form>
+    <form method="post" action="{{ url_for('main.refresh_season',item_id=item.id,number=card.number) }}" data-season-lookup>
+      {{ ui.csrf() }}
+      <p class="muted">Update episode details and download artwork using your enabled providers. Your edits and uploads take priority.</p>
+      <button class="button secondary">Refresh season</button>
+    </form>
+  </details>
+  {% for number in range(1,count+1) %}
+  {% set episode = episodes.get(number,{}) %}
+  <section class="episode" id="episode-{{ number }}">
+    <div class="case-cover tone-tv">
+      <span class="case-placeholder">{{ ui.icon('tv') }}</span>
+      {% if item.preview %}<img src="{{ url_for('main.artwork',asset_id=item.preview.id) }}" alt="" loading="lazy">{% endif %}
+      {% if episode.image %}<img class="provider-still" src="{{ episode.image }}" alt="" loading="lazy">{% endif %}
+      {{ ui.play(item,card.number,number) }}
+    </div>
+    <div><h2>Episode {{ '%02d'|format(number) }}{% if episode.title %} · {{ episode.title }}{% endif %}</h2>
+      {% if episode.summary %}<p>{{ episode.summary }}</p>{% endif %}
+      <progress class="meter" value="0" max="100" aria-label="Episode progress"></progress>
+      <details class="episode-edit">
+        <summary>Edit episode</summary>
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('main.edit_episode',item_id=item.id,number=card.number,episode=number) }}">
+          {{ ui.csrf() }}
+          <label>Episode title<input name="title" maxlength="500" value="{{ episode.title or '' }}"></label>
+          <label>Summary<textarea name="summary" rows="3" maxlength="10000">{{ episode.summary or '' }}</textarea></label>
+          <label>Episode artwork<input type="file" name="image" accept="image/*"></label>
+          <button class="button secondary">Save episode</button>
+        </form>
+      </details>
+    </div>
+  </section>
+  {% else %}{{ ui.ghosts("No episodes on the schedule. Set an episode count above to fill this season.") }}{% endfor %}
+</article>
+{% endblock %}

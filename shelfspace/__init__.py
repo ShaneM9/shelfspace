@@ -27,8 +27,8 @@ from .version import version_for
 
 
 PUBLIC_SERVER_ASSETS = frozenset((
-    "app.css", "app.js", "analytics.css", "analytics.js", "chart.umd.min.js",
-    "chart-license.txt", "logo.svg", "logo.ico", "tmdb.svg",
+    "app.css", "library.css", "app.js", "analytics.css", "analytics.js", "chart.umd.min.js",
+    "chart-license.txt", "logo.svg", "logo.ico", "tmdb.svg", "flags.svg",
 ))
 
 TRANSFER_WRITES = {

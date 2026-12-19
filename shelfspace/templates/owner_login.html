@@ -1,17 +1,9 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Sign in &middot; Shelfspace SE</title>
-  <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
-</head>
-<body>
-  <main class="owner-sign-in">
+{% extends "base.html" %}
+{% block title %}Sign in · Shelfspace SE{% endblock %}
+{% block content %}
+  <section class="owner-sign-in">
     <header>
-      <img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="56" height="56">
-      <p>Shelfspace: Server Edition</p>
+      <p>Shelfspace Server Edition</p>
       <h1>Sign in</h1>
     </header>
     <form class="settings-card" method="post" action="{{ url_for('owner.login') }}">
@@ -20,6 +12,6 @@
       <label>Owner password<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
       <div class="actions"><button class="button" type="submit">Sign in</button></div>
     </form>
-  </main>
-</body>
-</html>
+  </section>
+{% endblock %}
+{% block footer %}{% endblock %}

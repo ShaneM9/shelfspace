@@ -1,0 +1,3 @@
+    <label>Episode count<input type="number" min="1" max="5000" name="episode_count" data-no-stepper value="{{ count or '' }}"></label>
+    <label>Season poster<input type="file" name="image" accept="image/*"></label>
+    <label>Watch status{{ ui.progress_select(progress_options,card.progress) }}</label>

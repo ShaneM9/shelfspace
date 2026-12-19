@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% set heading = 'TV Shows' if kind=='tv' else types[kind] %}
+{% block title %}{{ heading }} · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>{{ heading }}</h1></div>
+  <a class="button" href="{{ url_for('main.add_item',kind=kind) }}" data-modal>＋ Add item</a>
+</div>
+{% include "_discovery.html" %}
+<section class="section library-section landing-library">
+  <div class="section-heading"><h2>Your Library</h2></div>
+  {% if blades %}{{ ui.blades(blades) }}
+  {% else %}{{ ui.ghosts("Your consoles will appear here when you add a game.") }}{% endif %}
+</section>
+{% endblock %}

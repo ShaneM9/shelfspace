@@ -227,7 +227,8 @@
       const controller = new AbortController();
       activeYear = controller;
       const url = new URL(yearBrowser.dataset.yearUrl, location.origin);
-      url.search = new URLSearchParams({ year, media }).toString();
+      url.searchParams.set("year", year);
+      url.searchParams.set("media", media);
       status.textContent = "Loading titles...";
       result.setAttribute("aria-busy", "true");
       try {

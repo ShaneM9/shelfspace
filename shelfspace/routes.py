@@ -7,17 +7,18 @@ from string import ascii_uppercase
 
 from flask import (Blueprint, abort, current_app, flash, redirect, render_template, request,
                    send_file, send_from_directory, url_for)
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, literal, select
 
 from . import preferences
 from .catalogue import (COMMON, DETAILS, OWNERSHIP, SORTS, apply_metadata, apply_ownership,
                         eager_items, existing_title, field_values, order_items, scalar, title_match, title_sort_key)
 from .config import FAVOURITES, TYPES
 from .images import cleanup, set_cover, store
-from .progress import ACTIVE, DATES, STATUS_OPTIONS, save_progress
+from .progress import ACTIVE, COMPLETED, DATES, STATUS_OPTIONS, progress_value, save_progress
 from .models import (Artwork, CustomList, Format, Genre, Item, Membership, Platform, Title, db, now)
 
 bp = Blueprint("main", __name__)
+bp.add_app_template_filter(progress_value)
 PAGE_SIZE = 48
 ALPHABET = ("#", *ascii_uppercase)
 
@@ -54,6 +55,15 @@ def visible_items(query):
 
 def catalogue_url(kind, status):
     return url_for("main.collection", kind=kind, status=status)
+
+
+@bp.app_template_global()
+def library_url(item):
+    if item.title.media_type == "game" and item.ownership_status == "owned":
+        if item.platform and not item.platform.visible:
+            return url_for("main.landing", kind="game")
+        return url_for("main.console_library", console_id=item.platform_id or 0)
+    return catalogue_url(item.title.media_type, item.ownership_status)
 
 
 def item_url(item):
@@ -96,36 +106,108 @@ def exit_app():
 def home():
     if request.path == "/":
         startup = preferences()["startup"]
-        if startup in TYPES:
-            return redirect(catalogue_url(startup, "owned"))
+        if startup in DETAILS:
+            return redirect(url_for("main.landing", kind=startup))
         if startup in {"wishlist", "lists"}:
             return redirect(url_for(f"main.{startup}"))
     totals = dict(db.session.execute(visible_items(select(Title.media_type, func.count(Item.id)).join(Item))
                                     .where(Item.ownership_status == "owned").group_by(Title.media_type)).all())
     wishlist_count = db.session.scalar(visible_items(select(func.count(Item.id))).where(Item.ownership_status == "wishlist"))
-    list_count = db.session.scalar(select(func.count(CustomList.id)))
-    recent = db.session.scalars(visible_items(eager_items()).where(Item.ownership_status == "owned")
-                                .order_by(Item.added_at.desc(), Item.id.desc()).limit(12)).all()
-    artwork_mode = preferences()["blade_artwork"]
-    blades = media_blades(("game", "tv", "movie"), "owned", totals, artwork_mode)
-    list_art = [] if artwork_mode == "minimal" else db.session.scalars(
-        select(CustomList.cover_id).where(CustomList.cover_id.is_not(None))
-        .group_by(CustomList.cover_id).order_by(func.min(CustomList.position), func.min(CustomList.id))
-        .limit(1 if artwork_mode == "static" else 9)
-    ).all()
-    blades.extend([
-        ("lists", "My Lists", list_count, url_for("main.lists"), list_art),
-        ("wish", "Wishlist", wishlist_count, url_for("main.wishlist"), blade_covers("wishlist", None, artwork_mode)),
-    ])
-    in_progress = db.session.scalars(visible_items(eager_items()).where(
-        Item.ownership_status == "owned", Item.progress.in_(ACTIVE))
+    owned = visible_items(eager_items()).where(Item.ownership_status == "owned")
+    recent = db.session.scalars(owned.order_by(Item.added_at.desc(), Item.id.desc()).limit(12)).all()
+    blades = media_blades(("game", "tv", "movie"), "owned", totals, landing=True)
+    blades.extend((kind, kind.title(), None, url_for("main.coming_soon", feature=kind), [])
+                  for kind in ("sports", "music"))
+    in_progress = db.session.scalars(owned.where(Item.progress.in_(ACTIVE))
         .order_by(Item.progress_updated_at.desc().nulls_last(), Item.added_at.desc(), Item.id.desc()).limit(12)).all()
-    return render_template("home.html", blades=blades, recent=recent, totals=totals, in_progress=in_progress,
-                           wishlist_count=wishlist_count, list_count=list_count,
-                           sample_lists=all_rows(CustomList, CustomList.position, CustomList.name)[:6])
+    sample_lists = db.session.scalars(select(CustomList).order_by(
+        CustomList.updated_at.desc(), CustomList.id.desc()).limit(7)).all()
+    return render_template("home.html", blades=blades, recent=recent, in_progress=in_progress,
+                           wishlist_count=wishlist_count, sample_lists=sample_lists, **discovery())
 
 
-def blade_covers(status, kind, mode):
+@bp.get("/<any(sports,music):feature>")
+def coming_soon(feature):
+    return render_template("coming_soon.html", feature=feature)
+
+
+def discovery(kind=None):
+    """Count distinct visible titles, so duplicate editions do not skew the genre picker."""
+    from .analytics import title_backdrop
+
+    scope = [Item.ownership_status == "owned"]
+    if kind:
+        scope.append(Title.media_type == kind)
+    owned = visible_items(select(Item.id).join(Title)).where(*scope)
+    picked = db.session.scalar(owned.order_by(func.random()).limit(1))
+    recommendation = db.session.get(Item, picked) if picked else None
+    categories = category_tiles(owned, recommendation, title_backdrop())
+    playing = kind == "game"
+    position = Item.watch_position_seconds
+    duration = Item.watch_duration_seconds
+    timed = (position > 0) & (position < duration)
+    eligible = Item.progress.in_(ACTIVE)
+    if not playing:
+        scope.append(Title.media_type.in_(("movie", "tv")))
+        eligible |= timed
+    progress = literal(50) if playing else case((timed, 100 * position / duration), else_=50)
+    art = func.coalesce(title_backdrop(), Item.cover_id, Title.cover_id)
+    watching = db.session.execute(visible_items(select(Item.id, Title.title, art.label("art"),
+        progress.label("percent"))
+        .join(Title)).where(*scope, eligible)
+        .order_by(func.coalesce(Item.progress_updated_at, Item.updated_at).desc(), Item.id.desc()).limit(12)).all()
+    return dict(recommendation=recommendation, categories=categories, watching=watching, discover_kind=kind)
+
+
+def category_tiles(owned, recommendation, backdrop):
+    from collections import defaultdict
+    from .presentation import distinct_art
+
+    total = func.count(func.distinct(Title.id))
+    grouped = owned.join(Title.genres)
+    genres = db.session.execute(grouped.with_only_columns(Genre.id, Genre.name, total.label("total"))
+        .group_by(Genre.id).order_by(total.desc(), Genre.name).limit(8)).all()
+    if not genres:
+        return []
+    candidates = defaultdict(list)
+    cover = func.coalesce(Item.cover_id, Title.cover_id)
+    rows = grouped.with_only_columns(Genre.id, backdrop, cover).where(Genre.id.in_([g.id for g in genres]))
+    for genre, wide, poster in db.session.execute(rows.order_by(Item.favourite.desc(), Item.id.desc())):
+        if wide or poster:
+            candidates[genre].append((wide or poster, poster))
+    used = set()
+    if recommendation:
+        used.update(link.asset_id for link in recommendation.title.gallery if link.asset.role == "backdrop")
+        if recommendation.front:
+            used.add(recommendation.front.id)
+    art = distinct_art(candidates, used)
+    return [dict(g._mapping, art=art.get(g.id)) for g in genres]
+
+
+@bp.get("/browse/<any(movie,tv,game):kind>")
+def landing(kind):
+    counts = visible_items(select(Item.platform_id, func.count(Item.id)).join(Title)).where(
+        Title.media_type == kind, Item.ownership_status == "owned")
+    if kind == "game":
+        totals = dict(db.session.execute(counts.group_by(Item.platform_id)).all())
+        mode = preferences()["blade_artwork"]
+        platforms = [(p.id, p.name) for p in visible_choices(Platform, Platform.position, Platform.name)]
+        platforms.append((None, "Unspecified"))
+        blades = [(kind, name, totals[key], url_for("main.console_library", console_id=key or 0),
+                   blade_covers("owned", kind, mode, console_id=key or 0))
+                  for key, name in platforms if key in totals]
+    else:
+        total = db.session.scalar(counts.with_only_columns(func.count(Item.id)))
+        blades = media_blades((kind,), "owned", {kind: total})
+    return render_template("landing.html", kind=kind, blades=blades, **discovery(kind))
+
+
+@bp.get("/collection/owned/game/console/<int:console_id>")
+def console_library(console_id):
+    return display_shelf("owned", "game", console_id=console_id)
+
+
+def blade_covers(status, kind, mode, console_id=None):
     if mode == "minimal":
         return []
     cover = func.coalesce(
@@ -139,6 +221,8 @@ def blade_covers(status, kind, mode):
         Item.added_at.label("added")).join(Title)).where(Item.ownership_status == status, cover.is_not(None))
     if kind:
         query = query.where(Title.media_type == kind)
+    if console_id is not None:
+        query = query.where(Item.platform_id == (console_id or None))
     candidates = query.subquery()
     ranked = db.session.scalars(select(candidates.c.asset).where(candidates.c.copy_rank == 1).order_by(
         candidates.c.favourite.desc(), candidates.c.personal.desc().nulls_last(),
@@ -146,9 +230,10 @@ def blade_covers(status, kind, mode):
     return list(dict.fromkeys(ranked))[:1 if mode == "static" else 9]
 
 
-def media_blades(kinds, status, totals, mode=None):
+def media_blades(kinds, status, totals, mode=None, landing=False):
     mode = mode or preferences()["blade_artwork"]
-    return [(kind, TYPES[kind], totals.get(kind, 0), catalogue_url(kind, status), blade_covers(status, kind, mode))
+    return [(kind, TYPES[kind], totals.get(kind, 0),
+             url_for("main.landing", kind=kind) if landing else catalogue_url(kind, status), blade_covers(status, kind, mode))
             for kind in kinds]
 
 
@@ -161,14 +246,21 @@ def wishlist():
 
 @bp.get("/collection/<status>/<kind>")
 def collection(status, kind):
-    if status not in {"owned", "wishlist"} or (kind not in TYPES and (status, kind) != ("owned", "progress")):
+    if status not in {"owned", "wishlist"} or (kind not in TYPES and (status, kind) not in {("owned", "progress"), ("owned", "all")}):
         abort(404)
     return display_shelf(status, kind)
 
 
-def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None):
+def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None, console_id=None):
     prefs = preferences()
     query = visible_items(eager_items().join(Title).outerjoin(Platform).outerjoin(Format))
+    console_name = None
+    if console_id is not None:
+        platform = get(Platform, console_id) if console_id else None
+        if platform and not platform.visible:
+            abort(404)
+        console_name = platform.name if platform else "Unspecified"
+        query = query.where(Item.platform_id == (console_id or None))
     if favourites_kind:
         query = query.where(Title.media_type == favourites_kind, Item.favourite.is_(True))
     elif custom_list:
@@ -179,7 +271,7 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
             query = query.where(Item.progress.in_(ACTIVE))
         elif kind == "screen":
             query = query.where(Title.media_type.in_(("movie", "tv")))
-        else:
+        elif kind != "all":
             query = query.where(Title.media_type == kind)
     from .analytics import MEDIA_RANKINGS
 
@@ -198,6 +290,8 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
     letter = selected_letter()
     query = filter_initial(query, letter, title_sort_key(prefs["ignore_title_article"]))
     for name, column in (("platform", Item.platform_id), ("format", Item.format_id), ("year", Title.release_year)):
+        if console_id is not None and name == "platform":
+            continue
         value = request.args.get(name, type=int)
         if value:
             query = query.where(column == value)
@@ -208,17 +302,21 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
         query = query.where(Title.genres.any(Genre.id == genre_id))
     status_options = STATUS_OPTIONS.get(favourites_kind or kind) or tuple(dict.fromkeys(
         option for key, options in STATUS_OPTIONS.items() if kind != "screen" or key != "game" for option in options))
-    consumption = request.args.get("consumption", "")
-    if consumption == "active":
+    consumption = request.args.get("consumption", "") if status != "wishlist" else ""
+    if consumption in ("active", "In Progress"):
         query = query.where(Item.progress.in_(ACTIVE))
     elif consumption == "unknown":
         query = query.where(Item.progress.is_(None) | (Item.progress == ""))
+    elif consumption in COMPLETED and kind == "tv":
+        query = query.where(Item.progress.in_(COMPLETED))
     elif consumption in status_options:
         query = query.where(Item.progress == consumption)
     sort = request.args.get("sort", "custom" if custom_list else "progress" if kind == "progress" else prefs["sort"])
+    if status == "wishlist" and sort in {"progress", "completed", "started"}:
+        sort = "title"
     if custom_list and sort == "custom":
         query = query.order_by(Membership.position, Item.id)
-    grouped_platform = kind == "game" and not custom_list
+    grouped_platform = kind == "game" and not custom_list and console_id is None
     grouped_format = kind in {"screen", "tv", "movie"} and request.args.get("group") == "format"
     if grouped_platform:
         query = query.order_by(Platform.position.asc().nulls_last(), Platform.name)
@@ -266,11 +364,11 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
                            ranking_label=ranking_label, ranking=ranking, rank_match=match,
                            platforms=visible_choices(Platform, Platform.position, Platform.name),
                            formats=visible_choices(Format, Format.name),
-                           genres=all_rows(Genre, Genre.name), sorts=SORTS, sort=sort, search=search,
+                           genres=all_rows(Genre, Genre.name), genre_id=genre_id, sorts=SORTS, sort=sort, search=search,
                            status_options=status_options, consumption=consumption, shelf_url=shelf_url,
                            alphabet=ALPHABET, letter=letter, favourites_heading=FAVOURITES.get(favourites_kind),
                            view=request.args.get("view", prefs["view"]),
-                           size=request.args.get("size", prefs["cover_size"]))
+                           size=request.args.get("size", prefs["cover_size"]), console_name=console_name, console_id=console_id)
 
 
 @bp.route("/item/new", methods=["GET", "POST"])
@@ -303,14 +401,21 @@ def add_item():
                 apply_metadata(title, {"title": name, "release_year": year}, manual=True)
         item = Item(title=title, ownership_status=status, acquired_at=now() if status == "owned" else None)
         apply_ownership(item, data)
-        duplicate = db.session.scalar(select(Item.id).where(
+        matching_copies = select(Item).where(
             Item.title_id == title.id, Item.ownership_status == status,
             Item.platform_id == (item.platform.id if item.platform else None),
-            Item.format_id == (item.format.id if item.format else None), Item.edition == item.edition).limit(1))
+            Item.format_id == (item.format.id if item.format else None), Item.edition == item.edition)
+        if status == "wishlist" and kind == "tv":
+            duplicate = any(copy.wish_season == item.wish_season for copy in db.session.scalars(matching_copies))
+        else:
+            duplicate = db.session.scalar(matching_copies.with_only_columns(Item.id).limit(1))
         if duplicate and not data.get("confirm_duplicate"):
             raise ValueError("A matching copy already exists. Enable Save a duplicate copy to continue.")
         if payload and payload["new"]:
             from .metadata import apply_download
+            total = payload["metadata"].get("seasons")
+            if data.get("wish_season") and item.wish_season and total and int(item.television.selection) > int(total):
+                raise ValueError("Choose a season within the show's season count.")
             title.local_label = scalar(data.get("local_title"), "text")
             apply_download(payload, refresh_art=not data.get("metadata_only"))
         db.session.add(item)
@@ -326,7 +431,21 @@ def add_item():
 @bp.get("/item/<int:item_id>")
 def item(item_id):
     record = get(Item, item_id)
-    return render_template("item.html", **form_context(record, record.title.media_type, record.ownership_status))
+    return render_item(record)
+
+
+def render_item(record):
+    from .presentation import movie_flag
+    from .seasons import series_cards, series_home
+
+    kind = record.title.media_type
+    if request.headers.get("X-Shelfspace-Dialog"):
+        return render_template("item_preview.html", item=record, kind=kind, status=record.ownership_status,
+                               info_id=series_home(record) if kind == "tv" else record.id,
+                               progress_options=STATUS_OPTIONS[kind])
+    return render_template("item.html", **form_context(record, kind, record.ownership_status),
+                           flag=movie_flag(record.title) if kind == "movie" else None,
+                           seasons=series_cards(record) if kind == "tv" else [])
 
 
 @bp.post("/item/<int:item_id>/personal")
@@ -343,8 +462,9 @@ def item_personal(item_id):
         db.session.commit()
     except ValueError as exc:
         flash(str(exc), "error")
-        return render_template("item.html", **form_context(record, record.title.media_type,
-                                                            record.ownership_status)), 422
+        return render_item(record), 422
+    if request.accept_mimetypes.best == "application/json":
+        return {"value": progress_value(record.progress)}
     flash("Personal details saved.")
     return redirect(item_url(record))
 
@@ -439,7 +559,7 @@ def move_item(item_id):
 def delete_item(item_id):
     record = get(Item, item_id)
     title = record.title
-    dest = catalogue_url(title.media_type, record.ownership_status)
+    dest = library_url(record)
     db.session.delete(record)
     if not preferences()["keep_orphan_titles"]:
         db.session.flush()
@@ -532,6 +652,8 @@ def export_record(record):
             "artwork_attribution": record.front.attribution if record.front else None,
             "external_identifiers": {row.provider: row.identifiers for row in record.title.external if row.identifiers},
             "progress": record.progress, "favourite": record.favourite,
+            "owned_seasons": [{"number": row.number, "episode_count": row.episode_count, "progress": row.progress}
+                              for row in record.seasons] if record.title.media_type == "tv" else [],
             **{field: getattr(record, field) for field in (*DATES, "progress_percent", "progress_updated_at",
                                                              "progress_source", "progress_notes")},
             **field_values(record.title),
@@ -569,4 +691,4 @@ def download_item(item_id):
     return export_response([export_record(get(Item, item_id))], "json", f"shelfspace-item-{item_id}")
 
 
-from . import analytics_routes, lists, metadata, settings  # Register route groups on the blueprint.
+from . import analytics_routes, lists, metadata, seasons, settings  # Register route groups on the blueprint.

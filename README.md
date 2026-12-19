@@ -10,6 +10,12 @@ Catalogue the games, movies and TV you own or want. Keep multiple editions of a 
 
 Use Desktop Edition for local, offline collection management, or host Server Edition on your own machine or NAS to access your collection from a browser.
 
+## First launch
+
+On a new profile, Shelfspace starts with an empty library, wishlist and lists. Built-in formats and platforms are ready to use. Demo titles are optional. Reopening an existing profile keeps its collection. Desktop and Server use separate default profiles.
+
+For a quick local Server Edition preview, install Python 3.11 or newer, run `python -m venv .venv`, activate the environment, then run `python -m pip install -r requirements-server.txt` and `python server.py`. Open [Shelfspace on this computer](http://127.0.0.1:8766). For network deployment and owner sign-in, follow the Docker instructions below.
+
 ## 🎬 Current features
 
 - Add and track your games, movies and tv shows - add your DVDs, Blu-rays, carts, and use the built-in API connections to grab publicly-available data and images
@@ -28,7 +34,6 @@ Use Desktop Edition for local, offline collection management, or host Server Edi
 - Multiple user accounts for Server Edition.
 - Improved visuals within Shelfspace Transfer, allowing you to see that, yes, it is actually doing something! Also some general UI/UX improvements to sort out any wonky bits
 - Improved modal layouts for Desktop collections, better consistency with layout where titles have long names etc.
-- "Series" splits for TV shows, with enhanced collection tracking and progress recording
 - Improved modal layout for Server Edition focusing on streaming content, with collection and title info nicely tucked away, but still readily available.
 - Of course we will continue to improve UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
 
@@ -53,7 +58,7 @@ When the build finishes, launch it from the same folder with:
 Start-Process -FilePath .\dist\Shelfspace.exe
 ```
 
-The executable is a single file you can copy to your desktop. You can also run `.\create-shortcut.ps1 -Packaged` to create a desktop shortcut. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop it.
+The executable is a single file you can copy to your desktop. To keep the executable in `dist`, create a Windows shortcut to it. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop it.
 
 ## 🖥️ Server Edition
 
@@ -61,6 +66,7 @@ Host your collection on a machine you control and open Shelfspace in a browser f
 
 ### Current features
 
+- Track TV seasons, save episode details and artwork offline, and add missing seasons directly to your wishlist.
 - Catalogue games, movies and TV with the same shelves, artwork, lists, wishlist, progress tracking and analytics as Desktop. Manual entry, browsing and local search work offline. Online metadata and artwork lookup use the configured providers.
 - Sign in with the owner account created during Docker setup. The service runs as a non-root user with a read-only container filesystem and a persistent profile mount.
 - Move a Desktop collection to the NAS with **Settings → Backup and restore → Shelfspace Transfer**. Preview and validate the archive on Server Edition before confirming replacement. Configure optional provider credentials separately. [Shelfspace Transfer guide](TRANSFER.md)
@@ -69,7 +75,7 @@ Host your collection on a machine you control and open Shelfspace in a browser f
 ### Current limitations
 
 - Production targets Linux AMD64 with Docker Compose and supports one owner account. The Python source preview is for use on the same machine. Docker deployment has been tested on Linux AMD64. UGOS Pro compatibility on the UGREEN NASync DXP2800 GT still needs on-device validation.
-- Shelfspace currently catalogues and tracks media. In-app playback, streaming and Jellyfin integration are still on the roadmap.
+- Shelfspace currently catalogues and tracks media. In-app playback, streaming and Jellyfin integration are planned for future releases.
 - Production uploads default to a 768 MiB limit. Large Transfer archives also need temporary space for validation and recovery. [Server configuration and limits](SERVER_EDITION.md#configuration)
 
 ### Deploy to your NAS via Docker
@@ -98,7 +104,17 @@ Host your collection on a machine you control and open Shelfspace in a browser f
 
 1. Choose **Add item**, pick Games, Movies or TV, and enter a title. Choose **Save manually** for offline entry, or **Search for metadata** and select a match.
 2. Add the platform, format or edition you own. You can keep multiple copies of the same title.
-3. Open the item to upload or choose a cover, add notes, or place it in a list. From **Wishlist**, use **Move to collection** after you buy an item.
+3. Open **More info…** to upload a cover, add notes, edit metadata or place the item in a list. On the Wishlist you can specify a TV season, then use **Move to collection** after buying it.
+
+Choose **Movies**, **TV Shows** or **Games** on Home or in the side menu. Under **Your Library**, open the media tile or choose a console. Console searches and filters stay on that platform. Mark a title **In Progress** to put it into **Continue Watching** or **Currently Playing**.
+
+**More info…** opens the first owned copy of a TV show. Its season row shows all copies of the same title. Owned seasons open in colour with their own progress. A centred bookmark marks a wishlisted season and opens its wishlist entry. Use **Manage** in the preview to edit a specific copy.
+
+Select a grey season tile to add it to your collection as unwatched or create a season-specific wishlist entry. The bin on a season tile lets you confirm removal from your collection or wishlist. Removing an owned season clears its progress and episode edits and keeps the show.
+
+For the full picker, choose **Add season** beside **Seasons**. If there is no season total, enter it first. Shelfspace checks enabled TVmaze and TMDB connections for episode details and artwork. Linked provider IDs take priority. For unlinked shows with a release year, Shelfspace can search by title and use a unique matching year and name. Once saved, season details, posters and episode stills load from your device even if you disable the provider or restart Shelfspace. Open a season to edit the poster, episode count or status, or choose **Edit episode** to correct its title, summary or image.
+
+Choose **Season details → Refresh season** to check for new episodes and update provider artwork. Use **Settings → Storage and maintenance → Download missing TV artwork** to save previously linked images without looking up the shows again. You can stop after a season and resume later. When no image is available, Shelfspace falls back to the series cover. TMDB imports expire after 180 days. Refresh them manually before expiry to keep them available. Your uploads and manual edits are independent of this cache.
 
 Press `/` to search your collection. Use **Settings** to adjust your shelves, manage providers and back up your data.
 
@@ -116,14 +132,13 @@ TVmaze searches television and Wikidata searches games, films and TV without an 
 
 On Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Provider credentials are stored in the operating system credential store.
 
-Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema `0004` and `0005`. Libretro indexes can be downloaded again separately.
+Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0009`. Libretro indexes can be downloaded again separately.
 
 ## 🧪 Beta status and roadmap
 
 This beta's automated tests and Edge smoke tests cover the core collection and provider workflows on Windows. [Development status and known limits](DEVELOPMENT_STATUS.md)
 
 - **Release support:** Verify on a separate Windows 10 machine and evaluate a signed installer.
-- **Backups:** Extend restore compatibility beyond the two supported schema revisions.
 - **Retro catalogues:** Expand tested Libretro platform coverage and add artwork only when the applicable permissions are established. LaunchBox remains disabled pending permission for third-party catalogue use.
 - **Metadata:** Improve matching for sparsely classified Wikidata titles and expand testing of licensed Commons artwork.
 - **Ownership:** Support currency-specific decimal places for purchase and wishlist prices.

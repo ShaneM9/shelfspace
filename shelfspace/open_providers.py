@@ -35,7 +35,7 @@ class TVmaze:
                                  headers={"User-Agent": self.user_agent})
 
     def test(self):
-        self.get("search/shows", q="Twin Peaks")
+        self.get("search/shows", q="Shelfspace")
 
     def search(self, kind, query, language):
         rows = self.get("search/shows", q=query)
@@ -66,6 +66,16 @@ class TVmaze:
             **date_fields(show.get("premiered")),
         })
         return metadata, {"cover": poster(show.get("image"), "original")}, f"https://www.tvmaze.com/shows/{int(identifier)}"
+
+    def season(self, identifier, number, language):
+        rows = self.get(f"shows/{int(identifier)}/seasons")
+        season = next((row for row in rows if row.get("number") == number), None)
+        if not season:
+            raise ProviderError("Season unavailable.")
+        episodes = self.get(f"seasons/{int(season['id'])}/episodes")
+        return poster(season.get("image"), "medium"), [
+            {"number": row.get("number"), "title": row.get("name"), "summary": text(row.get("summary")),
+             "image": poster(row.get("image"), "medium")} for row in episodes]
 
     def artwork(self, kind, identifier, language):
         source = f"https://www.tvmaze.com/shows/{int(identifier)}"

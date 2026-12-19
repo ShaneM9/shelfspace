@@ -10,7 +10,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import exists, or_, select
 
 from .config import ROLES
-from .models import Artwork, CustomList, Item, Platform, Title, TitleArtwork, db
+from .models import Artwork, CustomList, Item, Platform, SeasonArtwork, SeasonEdit, Title, TitleArtwork, db
 
 MAX_IMAGE_BYTES = 20 * 1024 * 1024
 Image.MAX_IMAGE_PIXELS = 30_000_000
@@ -82,6 +82,8 @@ def orphan_query():
         exists().where(or_(Title.cover_id == Artwork.id, Title.thumbnail_id == Artwork.id)),
         exists().where(Platform.logo_id == Artwork.id),
         exists().where(CustomList.cover_id == Artwork.id),
+        exists().where(SeasonEdit.image_id == Artwork.id),
+        exists().where(SeasonArtwork.asset_id == Artwork.id),
         exists().where(TitleArtwork.asset_id == Artwork.id),
     )
     return select(Artwork).where(~used)

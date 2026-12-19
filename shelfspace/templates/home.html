@@ -8,15 +8,21 @@
   </div>
   <a class="button" href="{{ url_for('main.add_item') }}" data-modal><span aria-hidden="true">+</span> Add item</a>
 </section>
-{{ ui.blades(blades) }}
-{% if in_progress %}<section class="section" aria-labelledby="in-progress-heading">
-<div class="section-heading"><h2 id="in-progress-heading">In Progress</h2><a href="{{ url_for('main.collection',status='owned',kind='progress') }}">View all</a></div>
-<div class="shelf-row home-shelf">{% for record in in_progress %}{{ ui.case(record, show_progress=true) }}{% endfor %}</div>
-</section>{% endif %}
+{% include "_discovery.html" %}
+<section class="section library-section">
+  <div class="section-heading"><h2>Your Library</h2></div>
+  {{ ui.blades(blades) }}
+</section>
+<section class="section" aria-labelledby="in-progress-heading">
+  <div class="section-heading"><h2 id="in-progress-heading">In Progress</h2><a href="{{ url_for('main.collection',status='owned',kind='progress') }}">View all</a></div>
+  {% if in_progress %}<div class="shelf-row home-shelf">{% for record in in_progress %}{{ ui.case(record, show_progress=true) }}{% endfor %}</div>
+  {% else %}{{ ui.ghosts("Nothing on the go. Time to start something new?") }}{% endif %}
+</section>
 <section class="section">
-<div class="section-heading"><h2>Recently added</h2>{% if recent %}<a href="{{ url_for('main.random_item') }}">Pick a random title <span aria-hidden="true">↗</span></a>{% endif %}</div>
-{% if recent %}<div class="shelf-row home-shelf">{% for record in recent %}{{ ui.case(record) }}{% endfor %}</div>
-{% else %}<div class="empty inline-empty"><span>{{ ui.icon('lists') }}</span><div><strong>Your shelves are ready.</strong><p>Add a game, movie or TV series to get started.</p></div><a class="button secondary" href="{{ url_for('main.add_item') }}" data-modal>Add your first item</a><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Import an existing collection</a></div>{% endif %}
+  <div class="section-heading"><h2>Recently added</h2>{% if recent %}<a href="{{ url_for('main.random_item') }}">Pick a random title ↗</a>{% endif %}</div>
+  {% if recent %}<div class="shelf-row home-shelf">{% for record in recent %}{{ ui.case(record) }}{% endfor %}</div>
+  {% else %}{{ ui.ghosts("Your shelves are ready. Who gets the first spot?") }}
+  <div class="actions"><a class="button secondary" href="{{ url_for('main.add_item') }}" data-modal>Add your first item</a><a class="button secondary" href="{{ url_for('main.transfer_page') }}">Import an existing collection</a></div>{% endif %}
 </section>
 <section class="section">
 <link rel="stylesheet" href="{{ url_for('static', filename='analytics.css') }}">
@@ -30,5 +36,11 @@
   </a>
 </nav>
 </section>
-{% if sample_lists %}<section class="section"><div class="section-heading"><h2>My Lists</h2><a href="{{ url_for('main.lists') }}">View all</a></div><div class="shelf-row home-shelf">{% for record in sample_lists %}{{ ui.list_case(record) }}{% endfor %}</div></section>{% endif %}
+<section class="section">
+  <div class="section-heading"><h2>My Lists</h2><a href="{{ url_for('main.lists') }}">View all</a></div>
+  <div class="shelf-row home-shelf list-strip">
+    {{ ui.pinned("Wishlist",url_for("main.wishlist"), wishlist_count ~ (" item" if wishlist_count==1 else " items"),"bookmark") }}
+    {% for record in sample_lists %}{{ ui.list_case(record) }}{% else %}{{ ui.ghosts("Room for a few more lists…", 6) }}{% endfor %}
+  </div>
+</section>
 {% endblock %}

@@ -12,8 +12,11 @@
 <div class="form-grid">
 <label>Media type<select name="kind" data-media-type>{% for key in ['game','movie','tv'] %}<option value="{{ key }}" {{ 'selected' if key==kind }}>{{ types[key] }}</option>{% endfor %}</select></label>
 {{ ui.field('title','Title','text',submitted.get('title') if submitted else '',true) }}
+{% if status=='wishlist' %}
+<div data-season-hint {{ 'hidden' if kind!='tv' }}>{{ ui.wish_field() }}</div>
+{% else %}<p class="muted" data-season-hint {{ 'hidden' if kind!='tv' }}>Add the show first. Open More info… to add individual seasons.</p>{% endif %}
 <div class="field-group" data-platform-group>
-<label>Platform<select name="platform_id" {{ 'disabled' if kind!='game' }}><option value="">Unspecified</option>{% for row in platforms %}<option value="{{ row.id }}" {{ 'selected' if submitted and submitted.get('platform_id')==row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
+<label>Platform<select name="platform_id" {{ 'disabled' if kind!='game' }}><option value="">Unspecified</option>{% for row in platforms %}<option value="{{ row.id }}" {{ 'selected' if (submitted or request.args).get('platform_id')==row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
 </div>
 <label>Format<select name="format_id"><option value="">Unspecified</option>{% for row in formats if row.visible %}<option value="{{ row.id }}" {{ 'selected' if submitted and submitted.get('format_id')==row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
 {% for field in ('edition','region','notes') %}
@@ -56,10 +59,17 @@
 <label>{{ label }}<select name="{{ name }}"><option value="">Unspecified</option><option value="yes" {{ 'selected' if item|attr(name) is sameas true }}>Yes</option><option value="no" {{ 'selected' if item|attr(name) is sameas false }}>No</option></select></label>
 {% endfor %}{% endif %}
 {% if kind=='tv' %}
+{% if status=='wishlist' and (not item.television or not item.television.scope or item.television.scope in ('Season','Individual season')) %}
+{{ ui.wish_field(item) }}
+{% else %}
 <label>TV ownership<select name="tv_scope"><option value="">Unspecified</option>{% for scope in ['Individual season','Multiple seasons','Complete series','Individual special','Custom selection'] %}<option {{ 'selected' if item.television and item.television.scope == scope }}>{{ scope }}</option>{% endfor %}</select></label>
 {{ ui.field('tv_selection','Season, episode or special details','text',item.television.selection if item.television else '') }}
 {% endif %}
+{% endif %}
+{% if status=='owned' %}
+<input type="hidden" name="preserve_legacy_status" value="yes">
 <label>Watch or play status {{ ui.progress_select(progress_options, submitted.get('progress') if submitted else item.progress if item else none) }}</label>
+{% endif %}
 </div>
 <div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Save changes</button></div>
 {% endif %}

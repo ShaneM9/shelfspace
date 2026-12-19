@@ -63,16 +63,16 @@ def fixture_image(root, base, image, version, *, old=False, migration_failure=Fa
     commands = [f"FROM {base}", f'LABEL org.opencontainers.image.version="{version}"',
                 "COPY version.py /app/shelfspace/version.py"]
     if old:
-        commands.extend(["USER 0", "RUN rm /app/migrations/versions/0006_progress.py", "USER 10001:10001"])
+        commands.extend(["USER 0", "RUN rm /app/migrations/versions/0009_season_artwork.py", "USER 10001:10001"])
     if migration_failure:
-        (root / "0007_smoke_failure.py").write_text("""revision = '0007'
-down_revision = '0006'
+        (root / "0010_smoke_failure.py").write_text("""revision = '0010'
+down_revision = '0009'
 branch_labels = depends_on = None
 
 def upgrade():
     raise RuntimeError("Deliberate test migration failure")
 """)
-        commands.append("COPY 0007_smoke_failure.py /app/migrations/versions/0007_smoke_failure.py")
+        commands.append("COPY 0010_smoke_failure.py /app/migrations/versions/0010_smoke_failure.py")
     docker("build", "-t", image, "-f", "-", str(root), data="\n".join(commands) + "\n")
 
 
@@ -83,7 +83,7 @@ def exercise(root, base):
     for version, flags in versions:
         reference = f"{name}:{version}"
         fixture_image(root, base, reference, version, **flags)
-        expected[version] = LocalRelease(version, "stable", "", "", "0004", "0006", "", "", local_image=reference), reference
+        expected[version] = LocalRelease(version, "stable", "", "", "0004", "0009", "", "", local_image=reference), reference
     profile, runtime, state = (root / name for name in ("profile", "runtime", "state"))
     profile.mkdir(mode=0o700)
     os.chown(profile, 10001, 10001)
@@ -128,7 +128,7 @@ raise SystemExit(main(["init", "--password-file", str(password)]))
             input=password, text=True, capture_output=True, timeout=90,
         )
         assert result.returncode == 0, result.stderr
-        assert check_profile(profile) == "0005"
+        assert check_profile(profile) == "0008"
         artwork = profile / "artworks" / "test.png"
         artwork.parent.mkdir(exist_ok=True)
         artwork.write_bytes(b"original artwork")
@@ -145,7 +145,7 @@ raise SystemExit(main(["init", "--password-file", str(password)]))
             while updater.status()["busy"] and time.monotonic() < deadline:
                 time.sleep(.2)
             assert updater.status()["phase"] == phase, updater.status()
-            assert check_profile(profile) == "0006"
+            assert check_profile(profile) == "0009"
             assert artwork.read_bytes() == b"original artwork"
             with closing(sqlite3.connect(profile / "security.sqlite3")) as db:
                 assert db.execute("SELECT 1 FROM owner_sessions WHERE digest='test-session'").fetchone()

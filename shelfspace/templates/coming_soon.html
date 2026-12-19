@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui %}
+{% block title %}{{ feature|title }} · Shelfspace{% endblock %}
+{% block content %}
+<section class="coming-soon tone-{{ feature }}">
+  {{ ui.icon(feature) }}<h1>Oops!</h1>
+  <p>{{ feature|title }} is still in development.</p>
+  <a href="{{ url_for('main.home') }}" class="button">Go home</a>
+</section>
+{% endblock %}

@@ -102,7 +102,7 @@ def restore(upload, pre_restore):
             raise ValueError("The backup manifest is missing or invalid.")
         manifest = json.loads(archive.read("manifest.json"))
         if (not isinstance(manifest, dict) or manifest.get("application") != "Shelfspace"
-                or manifest.get("format") != 1 or manifest.get("schema") not in {"0004", "0005", schema_head()}):
+                or manifest.get("format") != 1 or manifest.get("schema") not in {"0004", "0005", "0006", "0007", "0008", schema_head()}):
             raise ValueError("The backup uses an unsupported schema or format.")
         archive_schema = manifest["schema"]
         assets = manifest.get("assets")

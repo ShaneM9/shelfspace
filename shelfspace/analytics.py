@@ -2,11 +2,11 @@
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from sqlalchemy import Integer, and_, case, cast, func, select
+from sqlalchemy import JSON, Integer, and_, case, cast, func, select
 
 from .models import (
     Artwork, Company, Credit, CustomList, Format, GameDetails, Genre, Item, MediaCompany, Membership,
-    MovieDetails, Person, Platform, TVDetails, TelevisionOwnership, Title, TitleArtwork, db, media_genres,
+    MovieDetails, Person, Platform, Season, TVDetails, TelevisionOwnership, Title, TitleArtwork, db, media_genres,
 )
 
 MEDIA = {"game": "Games", "movie": "Movies", "tv": "TV"}
@@ -331,10 +331,13 @@ class Analytics:
         return movie, television
 
     def owned_video(self):
-        # Only the projection's required scalar fields and owning records are fetched.
+        # Aggregate per copy to avoid multiplying a title by the number of seasons.
+        saved = (select(func.json_group_object(Season.number, Season.episode_count, type_=JSON))
+                 .where(Season.item_id == Item.id).correlate(Item).scalar_subquery())
         return self.rows(self.query(Item.id, Title.id.label("title_id"), Title.media_type, Title.runtime_minutes,
                                     Format.name.label("format"), TelevisionOwnership.scope, TelevisionOwnership.selection,
-                                    TVDetails.seasons, TVDetails.episodes, TVDetails.season_info)
+                                    TVDetails.seasons, TVDetails.episodes, TVDetails.season_info,
+                                    saved.label("saved_seasons"))
                          .outerjoin(Format).outerjoin(TelevisionOwnership).outerjoin(TVDetails)
                          .where(Item.ownership_status == "owned", Title.media_type.in_(("movie", "tv")))
                          .order_by(Title.id, Item.id))

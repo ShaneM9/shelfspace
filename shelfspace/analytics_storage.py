@@ -68,15 +68,23 @@ def television_ownership(rows):
     if any(row.scope == "Complete series" for row in rows):
         return positive(first.seasons), positive(first.episodes)
     season_numbers = set()
+    saved_counts = {}
     for row in rows:
-        numbers = selected_seasons(row.scope, row.selection)
-        if numbers is None:
+        saved = getattr(row, "saved_seasons", {})
+        scope = "Individual season" if row.scope == "Season" else row.scope
+        numbers = selected_seasons(scope, row.selection)
+        if numbers is None and not saved:
             return None, None
-        season_numbers.update(numbers)
+        season_numbers.update(numbers or ())
+        for key, count in saved.items():
+            season_numbers.add(int(key))
+            if positive(count):
+                saved_counts[int(key)] = count
     episode_counts = {}
     for season in first.season_info or []:
         if isinstance(season, dict) and isinstance(season.get("season_number"), int):
             episode_counts[season["season_number"]] = positive(season.get("episode_count"))
+    episode_counts.update(saved_counts)
     known = all(episode_counts.get(number) for number in season_numbers)
     return len(season_numbers), sum(episode_counts[number] for number in season_numbers) if known else None
 

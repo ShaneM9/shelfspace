@@ -6,12 +6,12 @@
   <details class="platform-section" open {% if grouped_platform and group and group.accent %}style="--platform-accent:{{ group.accent }}"{% endif %} data-shelf-group="{{ group.id if group else 'none' }}" data-group-order="{{ group.position if grouped_platform and group else 0 }}" data-group-name="{{ group.name if group else '' }}"{% if grouped_platform %} data-platform="{{ group.id if group else 'none' }}" data-scope="{{ status }}-{{ kind }}"{% endif %}>
     <summary>{% if grouped_platform and group and group.logo_id %}<img src="{{ url_for('main.artwork',asset_id=group.logo_id) }}" alt="">{% else %}{{ ui.icon('game' if grouped_platform else 'movie') }}{% endif %}<span>{{ group.name if group else 'Unspecified' }}</span></summary>
   {% endif %}
-  {% if items %}<div class="shelf-row" {% if not (grouped_platform or grouped_format) %}data-shelf-group="flat"{% endif %}>{% for record in items %}{{ ui.case(record,custom_list is not none and prefs.list_ownership) }}{% endfor %}</div>
+  {% if items %}<div class="shelf-row" {% if grouped_platform and group %}style="--frame-ratio:{{ group.ratio or 0.69 }}"{% elif console_id %}style="--frame-ratio:{{ items[0].platform.ratio or 0.69 }}"{% endif %} {% if not (grouped_platform or grouped_format) %}data-shelf-group="flat"{% endif %}>{% for record in items %}{{ ui.case(record,custom_list is not none and prefs.list_ownership) }}{% endfor %}</div>
   {% else %}<p class="muted platform-empty">No items on this shelf yet.</p>{% endif %}
   {% if grouped_platform or grouped_format %}</details>{% endif %}
 {% else %}
-  {% if not offset %}<div class="empty"><span>{{ ui.icon(kind or 'lists') }}</span><h2>{{ 'This favourites list is empty' if favourites_heading and not request.args.get('q') and not letter else 'No matching items' if request.query_string else 'This shelf is empty' }}</h2>
-    {% if favourites_heading %}<p>Select the heart on an item to add it here.</p>{% elif custom_list %}<p>Open any item to add it to this list.</p>{% elif not request.query_string and kind!='progress' %}<p>Add a title to start filling this shelf.</p><a class="button" href="{{ url_for('main.add_item',kind='movie' if kind=='screen' else kind,status=status) }}" data-modal>Add item</a>{% endif %}
+  {% if not offset %}<div class="empty shelf-empty">{{ ui.ghosts("Nothing on this shelf just yet.") }}<span>{{ ui.icon(kind or 'lists') }}</span><h2>{{ 'This favourites list is empty' if favourites_heading and not request.args.get('q') and not letter else 'No matching items' if request.query_string else 'This shelf is empty' }}</h2>
+    {% if favourites_heading %}<p>Select the heart on an item to add it here.</p>{% elif custom_list %}<p>Open any item to add it to this list.</p>{% elif not request.query_string and kind!='progress' %}<p>Add a title to start filling this shelf.</p><a class="button" href="{{ url_for('main.add_item',kind='movie' if kind in ('screen','all') else kind,status=status,platform_id=console_id or none) }}" data-modal>Add item</a>{% endif %}
   </div>{% endif %}
 {% endfor %}
 </div>

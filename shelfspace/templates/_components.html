@@ -1,7 +1,16 @@
 {% macro icon(name) %}
 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 {% if name == 'game' %}<path d="M7 7h10c2 0 3 1.5 3.5 3.5l1.2 5.1c.5 2.4-1.7 3.8-3.2 2.5L15 15H9l-3.5 3.1c-1.5 1.3-3.7-.1-3.2-2.5l1.2-5.1C4 8.5 5 7 7 7Z"/><path d="M8 9.5v4m-2-2h4m6.5-.5h.1m2 2h.1"/>
-{% elif name == 'movie' %}<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4m-11-5 4 2-4 2Z"/>
+{% elif name == 'movie' %}<path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10 2 6l17-4 1 4zM6 5l3 3m3-4 3 3M7 10l3 4m3-4 3 4M3 14h18"/>
+{% elif name == 'home' %}<path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/>
+{% elif name == 'sports' %}<circle cx="12" cy="12" r="10"/><path d="m12 7 5 4-2 5H9l-2-5zM12 7V4l-3-1m3 1 3-1M7 11 4 10l-1-2m1 2-2 3m7 3-2 3-2-1m2 1 1 2m7-5 2 3 2-1m-2 1-1 2m1-10 3-1 1-2m-1 2 2 3"/>
+{% elif name == 'music' %}<path d="M8 17V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.6"/><ellipse cx="17" cy="16" rx="3" ry="2.6"/>
+{% elif name == 'bookmark' %}<path d="M6 3h12v18l-6-4-6 4zM9 9h6m-3-3v6"/>
+{% elif name == 'glasses' %}<circle cx="6" cy="15" r="4.5"/><circle cx="18" cy="15" r="4.5"/><path d="M10.5 14q1.5-1.5 3 0M2 13l2-8h2m16 8-2-8h-2"/>
+{% elif name == 'popcorn' %}<path d="M4 9h16l-2.5 13h-11zM9 9l1 13m5-13-1 13M5 9a2.5 2.5 0 0 1 1-5q1-3 4-1 2-3 4 0 3-2 4 1a2.5 2.5 0 0 1 1 5M10 8q0-3 3-2"/>
+{% elif name == 'trash' %}<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+{% elif name == 'up' %}<path d="M12 21V4m-7 7 7-7 7 7"/>
+{% elif name == 'play' %}<path fill="currentColor" stroke="none" d="M6 3v18l15-9z"/>
 {% elif name == 'tv' %}<rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4M7 16h10"/>
 {% elif name == 'lists' %}<path d="M5 5h14M5 12h14M5 19h9"/><circle cx="20" cy="19" r="1"/>
 {% elif name == 'wish' %}<path d="M12 21 3 12a5 5 0 0 1 7-7l2 2 2-2a5 5 0 0 1 7 7Z"/>
@@ -33,27 +42,29 @@
 <nav class="blades" aria-label="Browse categories">
 {% for kind, label, count, link, assets in values %}
 <a href="{{ link }}" class="blade tone-{{ kind }}">
-  {% if assets|length > 1 %}<span class="blade-collage" aria-hidden="true">
+  {% if assets and prefs.blade_artwork=='collage' %}<span class="blade-collage" aria-hidden="true">
   {% for asset in assets %}<img src="{{ url_for('main.artwork',asset_id=asset) }}" alt="" decoding="async">{% endfor %}
   </span>{% elif assets %}<img class="blade-art" src="{{ url_for('main.artwork',asset_id=assets[0]) }}" alt="">{% endif %}
   <span class="blade-mark">{{ icon(kind) }}</span>
-  <span class="blade-label"><strong>{{ label }}</strong><small>{{ count }} {{ 'list' if kind == 'lists' else 'item' }}{{ '' if count == 1 else 's' }}</small></span>
+  <span class="blade-label"><strong>{{ 'TV Shows' if kind=='tv' else label }}</strong><small>{% if count is none %}Coming soon{% else %}{{ count }} {{ 'list' if kind == 'lists' else 'item' }}{{ '' if count == 1 else 's' }}{% endif %}</small></span>
 </a>
 {% endfor %}
 </nav>
 {% endmacro %}
 
 {% macro case(record, show_ownership=false, show_progress=false) %}
-<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if record.edition %}, {{ record.edition }}{% endif %}">
-  <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}" style="--case-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }};{% if record.native_artwork_ratio(prefs) %}--grid-case-ratio:{{ record.native_artwork_ratio(prefs) }}{% endif %}">
+<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if record.wish_season %}, {{ record.wish_season }}{% endif %}{% if record.edition %}, {{ record.edition }}{% endif %}">
+  <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}">
   {% if record.preview %}<img src="{{ url_for('main.artwork',asset_id=record.preview.id) }}" loading="lazy" decoding="async" alt="">
   {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong>{% if record.title.release_year %}<small>{{ record.title.release_year }}</small>{% endif %}</span>{% endif %}
   {% if show_ownership and record.ownership_status == 'wishlist' %}<span class="case-status">Wishlist</span>{% endif %}
   </span>
   {% if prefs.labels or show_progress %}<span class="case-title">{{ record.title.title }}</span>{% endif %}
-  {% if prefs.formats or show_progress %}<small class="case-detail">{{ record.platform.name if record.platform else record.format.name if record.format else types[record.title.media_type] if show_progress else '' }}{% if record.edition %} · {{ record.edition }}{% endif %}</small>{% endif %}
-  {% if prefs.ratings and record.personal_rating is not none %}<small class="case-detail stars">★ {{ record.personal_rating }} / 5</small>{% endif %}
-  {{ consumption(record, show_progress) }}
+  {% if prefs.formats or show_progress or record.wish_season %}
+  <small class="case-detail">{{ [record.platform.name if record.platform else record.format.name if record.format else types[record.title.media_type] if show_progress else none,record.wish_season]|reject('none')|join(', ') }}{% if record.edition %} · {{ record.edition }}{% endif %}</small>
+  {% endif %}
+  {% if prefs.ratings %}<small class="case-detail stars">{% if record.personal_rating is not none %}★ {{ record.personal_rating }} / 5{% endif %}</small>{% endif %}
+  {% if record.ownership_status=='owned' %}{{ consumption(record, show_progress) }}{% endif %}
 </a>
 {% endmacro %}
 
@@ -105,19 +116,83 @@
 
 
 {% macro progress_select(options, current) %}
-<select name="progress"><option value="">Unspecified</option>
-{% if current and current not in options %}<option selected>{{ current }}</option>{% endif %}
-{% for option in options %}<option {{ 'selected' if current==option }}>{{ option }}</option>{% endfor %}
+<select name="progress">
+{% for option in options %}<option {{ 'selected' if loop.index0 * 50 == current|progress_value }}>{{ option }}</option>{% endfor %}
 </select>
 {% endmacro %}
 
 {% macro consumption(record, force=false) %}
 {% set mode = 'both' if force else prefs.progress_indicators %}
-{% set tone = 'done' if record.progress in ['Completed','Watched','Up to date'] else 'active' if record.progress in ['Playing','Watching','Replaying','Rewatching'] else 'held' if record.progress=='On hold' else 'neutral' %}
-{% if mode!='hidden' and (record.progress or record.progress_percent is not none) %}
-<span class="case-consumption consumption-{{ tone }}">
-{% if record.progress and (mode in ['both','status'] or record.progress_percent is none) %}<small>{{ record.progress }}</small>{% endif %}
-{% if record.progress_percent is not none and mode in ['both','bar'] %}
-<progress value="{{ record.progress_percent }}" max="100" aria-label="{{ record.progress_percent }}% manual progress"></progress>{% endif %}
+{% set value = record.progress|progress_value if record.progress else record.progress_percent %}
+{% if mode!='hidden' and value is not none %}
+<span class="case-consumption consumption-{{ 'done' if value==100 else 'active' if value else 'neutral' }}">
+{% if mode in ['both','status'] %}<small>{{ 'In Progress' if value==50 else record.progress or '' }}</small>{% endif %}
+{% if mode in ['both','bar'] or not record.progress %}<progress value="{{ value }}" max="100" aria-label="Progress"></progress>{% endif %}
 </span>{% endif %}
+{% endmacro %}
+
+{% macro ghosts(message, count=7) %}
+<div class="ghosts">
+  {% for n in range(count) %}<span aria-hidden="true"></span>{% endfor %}
+  <p>{{ message }}</p>
+</div>
+{% endmacro %}
+
+{% macro pinned(label, link, detail, symbol='wish') %}
+<a class="case" href="{{ link }}">
+  <span class="case-cover tone-wish"><span class="case-placeholder">{{ icon(symbol) }}<strong>{{ label }}</strong></span></span>
+  <span class="case-title">{{ label }}</span><small class="case-detail">{{ detail }}</small>
+</a>
+{% endmacro %}
+
+{% macro backdrop(record) %}
+{% set art = record.title.gallery|selectattr('asset.role','equalto','backdrop')|first %}
+{% if art or record.front %}
+<div class="item-artwork {{ 'item-artwork-cover' if not art }}">
+  <img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=art.asset_id if art else record.front.id) }}" alt="">
+</div>
+{% endif %}
+{% endmacro %}
+
+{% macro play(record, number=none, episode=none) %}
+<button class="play" type="button" data-play="{{ record.id }}"{% if number is not none %} data-season="{{ number }}" data-episode="{{ episode }}"{% endif %} aria-label="Play {{ record.title.title }}{% if episode %}, episode {{ episode }}{% endif %}" aria-description="Playback coming soon" title="Playback coming soon">{{ icon('play') }}</button>
+{% endmacro %}
+
+{% macro poster(record) %}
+<div class="case-cover poster tone-{{ record.title.media_type }}" style="--poster-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }}">
+{% if record.front %}<img src="{{ url_for('main.artwork',asset_id=record.front.id) }}" alt="{{ record.title.title }} cover">
+{% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong></span>{% endif %}
+{% if record.ownership_status=='owned' %}{{ play(record) }}{% endif %}
+</div>
+{% endmacro %}
+
+{% macro favourite(record) %}
+<form action="{{ url_for('main.favourite_item',item_id=record.id) }}" method="post">
+  {{ csrf() }}<input type="hidden" name="favourite" value="{{ 'no' if record.favourite else 'yes' }}">
+  <button type="submit" class="glass-control favourite-heart" aria-label="Favourite" aria-pressed="{{ 'true' if record.favourite else 'false' }}" title="{{ 'Remove from favourites' if record.favourite else 'Add to favourites' }}">{{ icon('wish') }}</button>
+</form>
+{% endmacro %}
+
+{% macro wish_field(record=none) %}
+<label>Wishlist season
+  <input type="number" name="wish_season" data-no-stepper min="1" max="{{ record.title.tv.seasons if record and record.title.tv and record.title.tv.seasons else 999 }}"
+    placeholder="Whole show" value="{{ submitted.get('wish_season','') if submitted else record.wish_season[1:]|int if record and record.wish_season else '' }}">
+</label>
+{% endmacro %}
+
+{% macro progress(record, options) %}
+{% if record.ownership_status=='owned' %}
+<form action="{{ url_for('main.item_personal',item_id=record.id) }}" method="post" class="progress-control" data-status>
+  {{ csrf() }}
+  <label><span>{{ 'Play status' if record.title.media_type=='game' else 'Watch status' }}</span>{{ progress_select(options,record.progress) }}</label>
+  <progress class="meter" value="{{ record.progress|progress_value }}" max="100" aria-label="My progress"></progress>
+  <noscript><button class="button">Save</button></noscript>
+</form>
+{% endif %}
+{% endmacro %}
+
+{% macro community(title) %}
+{% if title.community_rating is not none and title.community_rating_scale %}
+<span class="community">★ {{ (title.community_rating * 5 / title.community_rating_scale)|round(1) }} / 5 <small>Community{% if title.community_rating_count %} · {{ title.community_rating_count }} ratings{% endif %}</small></span>
+{% endif %}
 {% endmacro %}

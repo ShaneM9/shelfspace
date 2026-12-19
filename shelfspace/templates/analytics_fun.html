@@ -50,7 +50,7 @@
 </div></section>{% endif %}
 
 <section class="analytics-section" aria-labelledby="year-heading"><h2 id="year-heading">Pick a Year</h2>
-{% if years %}<article class="analytics-card year-browser" data-year-url="{{ url_for('main.analytics_year') }}">
+{% if years %}<article class="analytics-card year-browser" data-year-url="{{ url_for('main.analytics_year',used=used_art) }}">
 <h3 class="year-label">Your top {{ years|length }} release years</h3>
 <div class="analytics-actions year-controls" aria-label="Release years">
 {% for year,count in years %}<button type="button" class="button secondary" data-year="{{ year }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">#{{ loop.index }} &ndash; {{ year }}</button>{% endfor %}

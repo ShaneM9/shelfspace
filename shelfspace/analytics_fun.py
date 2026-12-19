@@ -83,7 +83,7 @@ def leaders(rows):
     return [row[0] for row in rows if row[1] == best], best
 
 
-def personality(analytics, counts, known):
+def personality(analytics, counts, known, used=None):
     def result(title, stat, copy, art=()):
         return dict(title=title, stat=stat, copy=copy, art=art)
 
@@ -96,23 +96,35 @@ def personality(analytics, counts, known):
     if hits < known * .35 or hits - counts[runner_up] < max(2, known * .1):
         return result("The Eclectic Collector", f"{known} owned titles with genres",
                       "Your shelves have room for many different stories and styles.",
-                      showcase(analytics, Title.genres.any(), 10, covers_only=True))
+                      showcase(analytics, Title.genres.any(), 10, covers_only=True, used=used))
     name, genres = ARCHETYPES[winner]
     return result(name, f"{hits} of {known} titles with genres",
                   "Based on the genres represented most strongly on your shelves.",
-                  showcase(analytics, Title.genres.any(func.lower(Genre.name).in_(genres)), 10, covers_only=True))
+                  showcase(analytics, Title.genres.any(func.lower(Genre.name).in_(genres)), 10, covers_only=True, used=used))
 
 
-def showcase(analytics, criterion, limit=1, *, covers_only=False):
+def showcase(analytics, criterion, limit=1, *, covers_only=False, used=None):
     artwork = func.coalesce(Item.cover_id, Title.cover_id)
     backdrop = title_backdrop()
     available = artwork.is_not(None)
     if not covers_only:
         available |= backdrop.is_not(None)
-    return analytics.rows(analytics.query(Title.title, func.min(Item.id).label("id"),
-                                          func.max(artwork).label("cover"), backdrop.label("backdrop"))
-                          .where(criterion, available).group_by(Title.id)
-                          .order_by(Title.title, Title.id).limit(limit))
+    if used:
+        available &= (artwork.is_(None) | artwork.not_in(used)) & (backdrop.is_(None) | backdrop.not_in(used))
+    query = (analytics.query(Title.title, func.min(Item.id).label("id"),
+                             func.max(artwork).label("cover"), backdrop.label("backdrop"))
+             .where(criterion, available).group_by(Title.id).order_by(Title.title, Title.id))
+    if used is None:
+        return analytics.rows(query.limit(limit))
+    result = []
+    for row in analytics.rows(query.limit(max(32, limit))):
+        if row.cover in used or row.backdrop in used:
+            continue
+        used.update(asset for asset in (row.cover, row.backdrop) if asset)
+        result.append(row)
+        if len(result) == limit:
+            break
+    return result
 
 
 def evaluate_achievements(progress, persist=False, extra=()):
@@ -287,6 +299,7 @@ def fun_dashboard(variation=0, persist=False, explore=False):
         ("Franchises", unique.details_grouped(GameDetails.franchise, GameDetails, 5),
          lambda value: Title.id.in_(select(GameDetails.title_id).where(GameDetails.franchise == value)), None),
     ]
+    used = set()
     ranks = []
     for label, rows, criterion, platform in rank_sources:
         if not rows:
@@ -295,12 +308,12 @@ def fun_dashboard(variation=0, persist=False, explore=False):
         condition = criterion(winner)
         if platform:
             condition &= Item.platform_id == platform
-        ranks.append((label, rows, showcase(unique, condition, 1)))
-    celebration_art = {key: showcase(unique, Title.media_type == kind, 1) for key, kind in
+        ranks.append((label, rows, showcase(unique, condition, used=used)))
+    celebration_art = {key: showcase(unique, Title.media_type == kind, used=used) for key, kind in
                        (("backlog", "game"), ("movie-night", "movie"), ("binge", "tv"))}
     if known_years:
-        celebration_art["era"] = showcase(unique, RELEASE_YEAR == known_years[0][0], 1)
-    celebration_art["milestones"] = showcase(unique, Title.id.is_not(None), 1)
+        celebration_art["era"] = showcase(unique, RELEASE_YEAR == known_years[0][0], used=used)
+    celebration_art["milestones"] = showcase(unique, Title.id.is_not(None), used=used)
     coverage = unique.rows(unique.query(Title.media_type, unique.count,
         func.count(func.distinct(Title.id)).filter((Title.community_rating_count >= 5) & (COMMUNITY.is_not(None))),
         func.count(func.distinct(Title.id)).filter(Title.community_rating_count.is_(None) & (COMMUNITY.is_not(None))))
@@ -309,7 +322,8 @@ def fun_dashboard(variation=0, persist=False, explore=False):
     gallery_coverage["all"] = tuple(sum(row[index] for row in coverage) for index in (1, 2, 3))
     gallery = {key: unique.ranking(key, limit=8) for key in MEDIA}
     gallery["all"] = unique.ranking(limit=8)
-    return dict(summary=summary, personality=personality(unique, genre_data, known_genres), facts=facts,
+    return dict(summary=summary, personality=personality(unique, genre_data, known_genres, used), facts=facts,
+                used_art=sorted(used),
                 ranks=ranks, achievements=unlocked, years=known_years, celebrations=celebrations,
                 celebration_art=celebration_art, gallery=gallery, gallery_coverage=gallery_coverage,
                 media_names=MEDIA, explore=explore)

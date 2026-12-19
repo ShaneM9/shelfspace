@@ -1,0 +1,50 @@
+<div class="discovery">
+  {% set pick = recommendation %}
+  <section class="spotlight tone-{{ pick.title.media_type if pick else discover_kind or 'game' }}" aria-label="Recommended for you">
+    {% if pick %}
+    {{ ui.backdrop(pick) }}
+    <div class="spotlight-copy">
+      <div class="chips"><span>{{ ui.icon(pick.title.media_type) }} Recommended</span>
+        {% for genre in pick.title.genres[:2] %}<span>{{ genre.name }}</span>{% endfor %}
+      </div>
+      <h2>{{ pick.title.title }}</h2>
+      <p>{{ pick.title.description or [types[pick.title.media_type],pick.title.release_year,pick.platform.name if pick.platform else none,pick.format.name if pick.format else none]|reject('none')|join(' · ') }}</p>
+      <a class="button" href="{{ url_for('main.item',item_id=pick.id) }}">More info…</a>
+    </div>
+    {% else %}
+    <div class="spotlight-copy">
+      <div class="chips"><span>{{ ui.icon('sparkle') }} Recommended</span></div>
+      <h2>Waiting for a star</h2>
+      <p>Add a title and we’ll pick something from your shelf.</p>
+      <a class="button secondary" data-modal href="{{ url_for('main.add_item',kind=discover_kind or 'game') }}">+ Add a title</a>
+    </div>
+    <div class="empty-poster">{{ ui.icon(discover_kind or 'movie') }}</div>
+    {% endif %}
+  </section>
+  <section class="category-picker">
+    <div class="section-heading"><h2>Categories</h2>
+      {% if categories %}<a href="{{ url_for('main.collection',status='owned',kind=discover_kind or 'all',filters='open') }}">View all</a>{% endif %}
+    </div>
+    <div class="category-grid">
+    {% for genre in categories %}
+      <a class="category hue-{{ loop.index0 % 6 }}" href="{{ url_for('main.collection',status='owned',kind=discover_kind or 'all',genre=genre.id) }}" title="{{ genre.name }} · {{ genre.total }}">
+        {% if genre.art %}<img src="{{ url_for('main.artwork',asset_id=genre.art) }}" alt="">{% endif %}
+        <span>{{ genre.name }}</span>
+      </a>
+    {% endfor %}
+    {% for n in range(8 - categories|length) %}<span class="category-ghost"></span>{% endfor %}
+    {% if not categories %}<p>Add genres to give your titles some company.</p>{% endif %}
+    </div>
+  </section>
+</div>
+<section class="section continue">
+  <div class="section-heading"><h2>{{ 'Currently Playing' if discover_kind=='game' else 'Continue Watching' }}</h2></div>
+  {% if watching %}<div class="shelf-row home-shelf">
+  {% for row in watching %}
+    <a class="watch-tile" data-modal href="{{ url_for('main.item',item_id=row.id) }}" data-browse-item="{{ row.id }}">
+      {% if row.art %}<img src="{{ url_for('main.artwork',asset_id=row.art) }}" alt="">{% endif %}
+      <strong>{{ row.title }}</strong><progress class="meter" value="{{ row.percent }}" max="100" aria-label="Progress"></progress>
+    </a>
+  {% endfor %}
+  </div>{% else %}{{ ui.ghosts("Mark a game In Progress to pick up where you left off." if discover_kind=="game" else "Looks like it’s a little empty in here for now…",4) }}{% endif %}
+</section>

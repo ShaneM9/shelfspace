@@ -19,12 +19,14 @@ COMMON = {
     "community_rating_count": ("Rating count", "number"),
 }
 DETAILS = {
-    "game": (GameDetails, {"storyline": ("Storyline", "textarea"), "franchise": ("Franchise", "text"),
+    "game": (GameDetails, {"classification": ("Age classification", "text"),
+        "storyline": ("Storyline", "textarea"), "franchise": ("Franchise", "text"),
         "modes": ("Game modes", "text"), "developers": ("Developers", "text"), "publishers": ("Publishers", "text")}),
     "movie": (MovieDetails, {"director": ("Director", "text"), "cast": ("Cast", "text"),
         "production": ("Production companies", "text"), "country": ("Country", "text"),
         "classification": ("Age classification", "text")}),
-    "tv": (TVDetails, {"cast": ("Cast", "text"), "production": ("Networks or production companies", "text"),
+    "tv": (TVDetails, {"classification": ("Age classification", "text"),
+        "cast": ("Cast", "text"), "production": ("Networks or production companies", "text"),
         "last_air_date": ("Last air date", "date"), "status": ("Series status", "text"),
         "seasons": ("Seasons", "number"), "episodes": ("Episodes", "number")}),
 }
@@ -205,7 +207,20 @@ def apply_ownership(item, data):
             setattr(item, field, {"yes": True, "no": False}.get(data[field]))
     from .progress import save_progress
     save_progress(item, data)
-    if item.title.media_type == "tv" and "tv_scope" in data:
+    if item.title.media_type == "tv" and "wish_season" in data:
+        number = scalar(data.get("wish_season"), "number")
+        if number is not None:
+            total = item.title.tv.seasons if item.title.tv else None
+            if total and number > total:
+                raise ValueError("Choose a season within the show's season count.")
+            if not 1 <= number <= 999:
+                raise ValueError("Choose a season between 1 and 999.")
+            item.television = item.television or TelevisionOwnership()
+            item.television.scope = "Individual season"
+            item.television.selection = str(number)
+        elif item.wish_season:
+            item.television.scope = item.television.selection = None
+    elif item.title.media_type == "tv" and "tv_scope" in data:
         item.television = item.television or TelevisionOwnership()
         item.television.scope = scalar(data["tv_scope"], "text")
         item.television.selection = scalar(data.get("tv_selection"), "text")
@@ -225,7 +240,7 @@ def eager_items():
     return select(Item).options(
         joinedload(Item.title).joinedload(Title.cover),
         joinedload(Item.title).joinedload(Title.thumbnail),
-        joinedload(Item.cover), joinedload(Item.thumbnail),
+        joinedload(Item.cover), joinedload(Item.thumbnail), joinedload(Item.television),
         joinedload(Item.platform).joinedload(Platform.logo), joinedload(Item.format),
     )
 

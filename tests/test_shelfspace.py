@@ -65,7 +65,7 @@ def test_initialise_and_migrate(app, client):
         assert len(db.session.scalars(select(Platform)).all()) == 35
         assert db.session.scalar(db.text("PRAGMA foreign_keys")) == 1
         assert db.session.scalar(db.text("PRAGMA journal_mode")) == "wal"
-        assert db.session.scalar(db.text("SELECT version_num FROM alembic_version")) == "0006"
+        assert db.session.scalar(db.text("SELECT version_num FROM alembic_version")) == "0009"
     assert client.get("/health").json["application"] == "Shelfspace"
     assert client.get("/settings").status_code == 200
     restarted = create_app({"TESTING": True, "DATA_DIR": app.config["DATA_DIR"]})

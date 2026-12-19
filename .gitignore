@@ -44,6 +44,10 @@ secrets.*
 /temporary/
 running.json
 instance.lock
+update-last-check.json
+update-preferences.json
+*.webp
+*.shelfspace-*
 *.sqlite
 *.sqlite-*
 *.sqlite3

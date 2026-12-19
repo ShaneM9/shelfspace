@@ -169,6 +169,7 @@ def analytics_stats():
             for key, name in MEDIA.items()]
         fields = {"country": (MovieDetails.country, MovieDetails),
                   "network": (TVDetails.production, TVDetails), "series_status": (TVDetails.status, TVDetails)}
+        used_art = set()
         categories = {key: [] for key in MEDIA}
         for rank, (label, kinds, criterion) in MEDIA_RANKINGS.items():
             if rank == "runtime":
@@ -178,15 +179,21 @@ def analytics_stats():
                         else analytics.credits(rank, key))
                 if not rows:
                     continue
-                art = showcase(analytics, (Title.media_type == key) & criterion(rows[0][0]), 1)
+                art = showcase(analytics, (Title.media_type == key) & criterion(rows[0][0]), used=used_art)
                 links = [(name, count, url_for("main.collection", status="owned", kind=key,
                                                ranking=rank, match=name)) for name, count in rows]
                 categories[key].append((label, links, art))
+        runtime_ranks = []
+        for name, low in (("Longest movies", False), ("Shortest movies", True)):
+            rows = analytics.ranking("movie", "runtime", low=low)
+            cover = next((row.cover for row in rows if row.cover and row.cover not in used_art), None)
+            if cover:
+                used_art.add(cover)
+            runtime_ranks.append((name, rows, cover))
         context.update(overview=overview, movies=movies, television=television,
                        charts=media_charts, categories=categories,
                        measured=project(analytics.owned_video(), unique=True),
-                       runtime_ranks=[("Longest movies", analytics.ranking("movie", "runtime")),
-                                      ("Shortest movies", analytics.ranking("movie", "runtime", low=True))])
+                       runtime_ranks=runtime_ranks)
     elif tab == "ratings":
         context.update(rating_context(analytics))
     elif tab == "storage":
@@ -285,7 +292,8 @@ def analytics_year():
         rows = [title for batch in zip_longest(*samples) for title in batch if title is not None][:8]
     else:
         rows = analytics.rows(query.where(Title.media_type == media).order_by(func.random()).limit(8))
-    art = showcase(analytics, RELEASE_YEAR == year, 1)
+    used = {asset for asset in request.args.getlist("used", type=int)[:60] if 0 < asset < 2**63}
+    art = showcase(analytics, RELEASE_YEAR == year, used=used)
     return dict(items=[title_panel_row(row) for row in rows],
                 backdrop=url_for("main.artwork", asset_id=art[0].backdrop or art[0].cover) if art else None)
 

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block content %}
+<article class="modal-body item-body" data-dialog-title="{{ item.title.title }}" data-item-id="{{ item.id }}">
+  {{ ui.backdrop(item) }}
+  <div class="item-controls">{{ ui.favourite(item) }}</div>
+  {{ ui.poster(item) }}
+  <div class="item-identity">
+    <a class="crumb" href="{{ library_url(item) }}">{{ 'Wishlist' if status=='wishlist' else 'Collection' }} / {{ types[kind] }}</a>
+    <h1 title="{{ item.title.title }}">{{ item.title.title }}</h1>
+    <div class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform and item.platform.visible else none,[item.format.name if item.format and item.format.visible else none,item.wish_season]|reject('none')|join(', ') or none,item.edition]|reject('none')|join(' · ') }}</div>
+    <p class="item-description">{{ item.title.description or 'No overview available.' }}</p>
+    <div class="preview-foot">
+      <div class="muted">{{ item.title.genres|map(attribute='name')|join(' · ') }}</div>
+      <div class="preview-links">{{ ui.community(item.title) }}{% if info_id != item.id %}<a href="{{ url_for('main.item',item_id=item.id) }}">Manage {{ item.wish_season or 'copy' }}</a>{% endif %}<a href="{{ url_for('main.item',item_id=info_id) }}">More info…</a></div>
+      {{ ui.progress(item, progress_options) }}
+    </div>
+  </div>
+</article>
+{% endblock %}

@@ -1,67 +1,162 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui with context %}
-{% block title %}{{ item.title.title }} · Shelfspace{% endblock %}
+{% set title = item.title %}
+{% set numbered = seasons|selectattr('available')|list %}
+{% set available = numbered|rejectattr('owned')|list %}
+{% block title %}{{ title.title }} · Shelfspace{% endblock %}
 {% block content %}
-{% if not request.headers.get("X-Shelfspace-Dialog") %}
-<div class="page-heading"><a class="crumb" href="{{ url_for('main.home') }}">&larr; Home</a></div>
-{% endif %}
-<div class="modal-body item-body" data-dialog-title="{{ item.title.title }}" data-item-id="{{ item.id }}">
-<div class="item-controls">
-  <form action="{{ url_for('main.favourite_item',item_id=item.id) }}" method="post">
+<article class="title-page">
+  {{ ui.backdrop(item) }}
+  <div class="title-navigation">
+    <a class="crumb" href="{{ library_url(item) }}">← {{ 'Wishlist / ' if status=='wishlist' }}{{ 'TV Shows' if kind=='tv' else types[kind] }}</a>
+  </div>
+  <div class="title-layout">
+    <header>
+      <h1>{{ title.title }} {% if flag %}<svg class="movie-flag" role="img" viewBox="0 0 36 36"><title>{{ title.original_language or 'Country' }} · {{ flag.code }} {{ flag.emoji }}</title><use href="{{ url_for('static',filename='flags.svg') }}#flag-{{ flag.code }}"></use></svg>{% endif %}</h1>
+      {% if title.original_title and title.original_title != title.title %}<p class="original-title">{{ title.original_title }}</p>{% endif %}
+      <div class="info-bar">
+        {% if title.release_year or title.release_date %}<strong>{{ title.release_year or title.release_date.year }}</strong>{% endif %}
+        {% if title.runtime_minutes %}<span>{% if title.runtime_minutes>=60 %}{{ title.runtime_minutes//60 }}h {% endif %}{{ title.runtime_minutes%60 }}m{{ ' / episode' if kind=='tv' }}</span>{% endif %}
+        {% if metadata.classification %}<strong class="age-rating" data-rating="{{ metadata.classification }}">{{ metadata.classification }}</strong>{% endif %}
+        {% if item.personal_rating is not none %}<span class="stars">★ {{ item.personal_rating }} / 5 <small>Yours</small></span>{% endif %}
+        {{ ui.community(title) }}
+        <div class="title-controls">
+          {{ ui.favourite(item) }}
+          <form method="post" action="{{ url_for('main.delete_item',item_id=item.id) }}" {% if prefs.confirm %}data-confirm="Delete this item from Shelfspace?"{% endif %}>
+            {{ ui.csrf() }}<button class="glass-control delete-item" aria-label="Delete item" title="Delete item">{{ ui.icon('trash') }}</button>
+          </form>
+        </div>
+      </div>
+    </header>
+    <aside>{{ ui.poster(item) }}{{ ui.progress(item, progress_options) }}</aside>
+    <div class="title-copy">
+      <p class="description">{{ title.description or 'No overview available.' }}</p>
+      <table>
+        {% set labels = {'production':'Studio' if kind=='movie' else 'Studio / network','seasons':'Seasons','status':'Series status'} %}
+        {% for name,(label,field_kind) in detail_fields.items() if metadata.get(name) and name!='classification' %}
+        <tr><th scope="row">{{ labels.get(name,label) }}</th><td>{{ metadata[name] }}</td></tr>
+        {% endfor %}
+        {% if title.genres %}<tr><th scope="row">Genres</th><td>{{ title.genres|map(attribute='name')|join(' · ') }}</td></tr>{% endif %}
+        {% if title.original_language %}<tr><th scope="row">Language</th><td>{{ title.original_language }}</td></tr>{% endif %}
+        {% if item.platform %}<tr><th scope="row">Platform</th><td>{{ item.platform.name }}</td></tr>{% endif %}
+        {% if item.format %}<tr><th scope="row">Format</th><td>{{ item.format.name }}</td></tr>{% endif %}
+        {% if item.wish_season %}<tr><th scope="row">Wishlist season</th><td>{{ item.wish_season }}</td></tr>{% endif %}
+        {% if item.edition %}<tr><th scope="row">Edition</th><td>{{ item.edition }}</td></tr>{% endif %}
+      </table>
+      <div class="actions">
+        <a class="button secondary" href="{{ url_for('main.edit_item',item_id=item.id) }}" data-modal>Edit item</a>
+        <a class="button secondary" href="{{ url_for('main.move_item',item_id=item.id) }}" data-modal>Move to {{ 'collection' if status=='wishlist' else 'wishlist' }}</a>
+      </div>
+    </div>
+  </div>
+</article>
+{% if kind=='tv' %}
+<section class="section" id="seasons">
+  <div class="section-heading">
+    <h2>Seasons</h2>
+    {% if status=='owned' %}
+    <button type="button" class="button" data-add-season {% if numbered and not available %}disabled{% endif %}>{{ 'All seasons added' if numbered and not available else '＋ Add season' }}</button>
+    {% elif not seasons %}<small>Move this show to your collection to add seasons.</small>{% endif %}
+  </div>
+  {% if seasons %}<div class="shelf-row home-shelf season-strip">
+    {% for card in seasons %}
+      <div class="season-slot" id="season-{{ card.number }}">
+      {% if card.owned %}<a class="season-card" href="{{ url_for('main.season',item_id=card.owner_id,number=card.number) }}">
+      {% elif card.wish_id %}<a class="season-card wishlisted" href="{{ url_for('main.item',item_id=card.wish_id) }}" title="Manage wishlist entry">
+      {% else %}<button type="button" class="season-card missing" data-quick-season="{{ card.number }}"
+                     aria-haspopup="dialog" aria-label="Quick add Season {{ '%02d'|format(card.number) }}">{% endif %}
+      <span class="case-cover tone-tv">
+        <span class="case-placeholder">{{ ui.icon('tv') }}</span>
+        {% if card.preview %}<img src="{{ url_for('main.artwork',asset_id=card.preview.id) }}" alt="" loading="lazy">{% endif %}
+        {% if card.poster %}<img class="provider-still" src="{{ card.poster }}" alt="" loading="lazy">{% endif %}
+        {% if card.wish_id %}<span class="season-wish" title="On your wishlist">{{ ui.icon('bookmark') }}<span>Wishlisted</span></span>{% endif %}
+        <strong>Season {{ '%02d'|format(card.number) }}</strong>
+      </span>
+      {% if card.owned %}<progress class="meter" value="{{ card.progress|progress_value }}" max="100" aria-label="Season progress"></progress>{% endif %}
+      {% if card.owned or card.wish_id %}
+      </a>
+      <button type="button" class="season-remove" aria-label="Remove Season {{ '%02d'|format(card.number) }}"
+              title="Remove season" aria-haspopup="dialog" data-quick-season="{{ card.number }}"
+              data-owned="{{ card.owner_id or '' }}" data-wishlist="{{ card.wish_id or '' }}">{{ ui.icon('trash') }}</button>
+      {% else %}</button>{% endif %}
+      </div>
+    {% endfor %}
+  </div>{% else %}{{ ui.ghosts("No seasons yet. Ready for the pilot?") }}{% endif %}
+</section>
+{% if seasons %}
+<dialog class="dialog quick-season" aria-labelledby="quick-season-title" aria-describedby="quick-season-show">
+  <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
+  <h2 id="quick-season-title"></h2>
+  <p class="muted" id="quick-season-show">{{ title.title }}</p>
+  <form method="post" action="{{ url_for('main.quick_season',item_id=item.id) }}">
     {{ ui.csrf() }}
-    <input type="hidden" name="favourite" value="{{ 'no' if item.favourite else 'yes' }}">
-    <button type="submit" class="glass-control favourite-heart" aria-label="Favourite" aria-pressed="{{ 'true' if item.favourite else 'false' }}" title="{{ 'Remove from favourites' if item.favourite else 'Add to favourites' }}">{{ '♥' if item.favourite else '♡' }}</button>
+    <input type="hidden" name="number">
+    <button class="button" name="destination" value="owned">{{ ui.icon('tv') }}Add to collection</button>
+    <button class="button secondary" name="destination" value="wishlist">{{ ui.icon('bookmark') }}Add to wishlist</button>
   </form>
-</div>
-{% set backdrops = item.title.gallery|selectattr('asset.role','equalto','backdrop')|list %}
-{% if backdrops or item.preview %}
-<div class="item-artwork {{ 'item-artwork-cover' if not backdrops }}">
-  <img class="item-backdrop" src="{{ url_for('main.artwork',asset_id=backdrops[0].asset_id if backdrops else item.preview.id) }}" alt="">
-</div>
+  <form method="post" action="{{ url_for('main.remove_season',item_id=item.id) }}" hidden>
+    {{ ui.csrf() }}
+    <input type="hidden" name="number">
+    <input type="hidden" name="copy_id">
+    <p class="muted" data-remove-warning>Removing this season clears its progress and episode edits.</p>
+    <button class="button danger" name="destination" value="owned">{{ ui.icon('trash') }}Remove from collection</button>
+    <button class="button danger" name="destination" value="wishlist">{{ ui.icon('trash') }}Remove from wishlist</button>
+    <button type="button" class="button secondary" data-close>Cancel</button>
+  </form>
+</dialog>
 {% endif %}
-<div class="item-top">
-<div>
-<span class="case-cover detail-cover tone-{{ kind }} hue-{{ item.title_id % 6 }}" style="--case-ratio:{{ item.native_artwork_ratio(prefs) or item.ratio }}">
-{% if item.front %}<img src="{{ url_for('main.artwork',asset_id=item.front.id) }}" alt="{{ item.title.title }} cover">{% else %}<span class="case-placeholder">{{ ui.icon(kind) }}<strong>{{ item.title.title }}</strong></span>{% endif %}
-</span></div>
-<div class="item-identity">
-<a class="crumb" href="{{ url_for('main.collection',status=status,kind=kind) }}">{{ 'Wishlist' if status=='wishlist' else 'Collection' }} / {{ types[kind] }}</a>
-<h1>{{ item.title.title }}</h1>
-<p class="item-subtitle">{{ [item.title.release_date or item.title.release_year,item.platform.name if item.platform and item.platform.visible else none,item.format.name if item.format and item.format.visible else none,item.edition]|reject('none')|join(' · ') }}</p>
-{% if item.title.original_title and item.title.original_title != item.title.title %}<p class="muted">{{ item.title.original_title }}</p>{% endif %}
-<div class="item-overview" data-overview>
-<p class="description item-description {{ 'muted' if not item.title.description }}" id="item-description-{{ item.id }}" data-description>{{ item.title.description or 'No overview available.' }}</p>
-<button class="quiet description-toggle" type="button" data-description-toggle aria-controls="item-description-{{ item.id }}" aria-expanded="false" hidden>Read More</button>
-</div>
-{% if item.title.genres %}<p class="muted">{{ item.title.genres|map(attribute='name')|join(' · ') }}</p>{% endif %}
-<div class="item-ratings">
-{% if item.personal_rating is not none %}<span class="stars">★ {{ item.personal_rating }} / 5 <small>Personal</small></span>{% endif %}
-{% if item.title.community_rating is not none and item.title.community_rating_scale %}<span>★ {{ (item.title.community_rating * 5 / item.title.community_rating_scale)|round(1) }} / 5 <small>Community{% if item.title.community_rating_count %} · {{ item.title.community_rating_count }} ratings{% endif %}</small></span>{% endif %}
-</div>
-<form class="item-personal" method="post" action="{{ url_for('main.item_personal',item_id=item.id) }}" data-dirty data-personal>
+{% if status=='owned' %}
+<dialog class="dialog season-dialog" aria-label="Add season">
+  <div class="dialog-head"><button type="button" class="quiet close-dialog" data-close aria-label="Close">×</button></div>
+  <h2>Add season</h2>
+  <p class="muted">{{ title.title }}</p>
+  {% if numbered %}
+  <form method="post" action="{{ url_for('main.add_season',item_id=item.id) }}" data-season-lookup>
+    {{ ui.csrf() }}
+    <label>Season number
+      <select name="number" required>
+        {% for card in numbered %}<option value="{{ card.number }}" {{ 'disabled' if card.owned }}>Season {{ '%02d'|format(card.number) }}{{ ' · Already added' if card.owned }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="muted">Shelfspace will attempt to obtain episode count, artwork and details using your chosen API connection. If none are available you can edit them individually once the season has been added to your collection.</p>
+    <label>Watch status{{ ui.progress_select(progress_options,none) }}</label>
+    <button class="button">Add season</button>
+  </form>
+  {% else %}
+  <form method="post" action="{{ url_for('main.season_count',item_id=item.id) }}">
+    {{ ui.csrf() }}
+    <p>We don’t have a season count for this show yet. Enter the total to fill the season menu.</p>
+    <label>Total seasons<input type="number" name="seasons" min="1" max="999" required data-no-stepper></label>
+    <button class="button">Save season count</button>
+  </form>
+  {% endif %}
+</dialog>
+{% endif %}
+{% endif %}
+<section class="section">
+  <div class="section-heading"><h2>My Lists</h2><a href="#manage-lists" data-manage-lists>Manage lists</a></div>
+  {% if item.memberships or item.favourite or status=='wishlist' %}<div class="shelf-row home-shelf">
+    {% if item.favourite %}{{ ui.pinned('Favourites', url_for('main.favourite_list',kind=kind),types[kind]) }}{% endif %}
+    {% if status=='wishlist' %}{{ ui.pinned("Wishlist",url_for("main.wishlist"),types[kind],"bookmark") }}{% endif %}
+    {% for member in item.memberships %}{{ ui.list_case(member.custom_list) }}{% endfor %}
+  </div>{% else %}{{ ui.ghosts("This title is flying solo. Give it a list to call home.") }}{% endif %}
+</section>
+<div class="detail-sections">
+{% if status=='owned' %}<details><summary>Progress dates and notes</summary>
+<form method="post" action="{{ url_for('main.item_personal',item_id=item.id) }}" data-dirty>
 {{ ui.csrf() }}
-<div class="item-personal-fields">
-<label>{{ 'Play status' if kind=='game' else 'Watch status' }}{{ ui.progress_select(progress_options, item.progress) }}</label>
-<label>Manual progress (%)<input name="progress_percent" type="number" min="0" max="100" step="1" data-no-stepper placeholder="Unknown" value="{{ item.progress_percent if item.progress_percent is not none else '' }}"></label>
-<label>Personal rating / 5<input name="personal_rating" type="number" min="0" max="5" step="any" data-no-stepper placeholder="Unrated" value="{{ item.personal_rating if item.personal_rating is not none else '' }}"></label>
-<button type="submit" class="button secondary">Save personal details</button>
-</div>
-<details class="progress-notes"><summary>Progress dates and notes</summary>
 <div class="item-personal-fields">{% for name,label in progress_dates.items() %}{{ ui.field(name,label,'date',item|attr(name)) }}{% endfor %}</div>
 <label>Progress notes<textarea name="progress_notes" maxlength="2000" rows="2">{{ item.progress_notes or '' }}</textarea></label>
-</details></form>
-<div class="actions"><a class="button" href="{{ url_for('main.move_item',item_id=item.id) }}" data-modal>Move to {{ 'collection' if status=='wishlist' else 'wishlist' }}</a><a class="button secondary" href="{{ url_for('main.edit_item',item_id=item.id) }}" data-modal>Edit item</a></div>
-</div></div>
-<div class="detail-sections">
+<button class="button secondary">Save notes</button></form></details>{% endif %}
 <details><summary>Ownership</summary><dl class="facts">
 {% for name,(label,field_kind) in ownership_fields.items() if name not in ['edition','notes','personal_rating','purchase_url'] %}
 {% set value = item|attr(name) %}{% if value is not none and value != '' %}<div><dt>{{ label }}</dt><dd>{{ '%.2f'|format(value/100) if field_kind=='money' else value }}</dd></div>{% endif %}
 {% endfor %}
 {% if item.is_complete_in_box is not none %}<div><dt>Complete in box</dt><dd>{{ 'Yes' if item.is_complete_in_box else 'No' }}</dd></div>{% endif %}
 {% if item.includes_manual is not none %}<div><dt>Manual included</dt><dd>{{ 'Yes' if item.includes_manual else 'No' }}</dd></div>{% endif %}
-{% if item.progress %}<div><dt>Progress</dt><dd>{{ item.progress }}</dd></div>{% endif %}
+{% if status=='owned' and item.progress %}<div><dt>Progress</dt><dd>{{ item.progress }}</dd></div>{% endif %}
 {% if item.television and item.television.scope %}<div><dt>TV ownership</dt><dd>{{ item.television.scope }}{% if item.television.selection %} · {{ item.television.selection }}{% endif %}</dd></div>{% endif %}
-<div><dt>Added</dt><dd>{{ item.added_at.date() }}</dd></div>
+{% if item.added_at %}<div><dt>Added</dt><dd>{{ item.added_at.date() }}</dd></div>{% endif %}
 </dl>
 {% if item.notes %}<p class="description">{{ item.notes }}</p>{% endif %}
 {% if item.purchase_url %}<p><a href="{{ item.purchase_url }}" rel="noreferrer noopener" target="_blank">Open purchase link ↗</a></p>{% endif %}
@@ -79,11 +174,8 @@
 </dl>
 {% if item.title.provider_fields %}<p class="muted">Metadata from {% for row in item.title.provider_fields|unique(attribute='provider') %}<a href="{{ row.source_url or provider_info[row.provider].website }}" rel="noopener noreferrer" target="_blank">{{ provider_info[row.provider].name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% if item.front and item.front.attribution %}{% set credit = item.front.attribution %}<p class="muted">Cover: {% if credit.source %}<a href="{{ credit.source }}" rel="noopener noreferrer" target="_blank">{{ credit.credit }}</a>{% else %}{{ credit.credit }}{% endif %}{% if credit.license_url %} · <a href="{{ credit.license_url }}" rel="noopener noreferrer" target="_blank">{{ credit.license }}</a>{% elif credit.license %} · {{ credit.license }}{% endif %}</p>{% endif %}
-{% if kind == 'tv' and item.title.tv and item.title.tv.season_info %}
-<ul>{% for season in item.title.tv.season_info %}<li>{{ season.name or ('Season ' ~ season.season_number) }}{% if season.air_date %} · {{ season.air_date }}{% endif %}{% if season.episode_count is not none %} · {{ season.episode_count }} episodes{% endif %}</li>{% endfor %}</ul>
-{% endif %}
 </details>
-<details><summary>My Lists{% if item.memberships %} · {{ item.memberships|length }}{% endif %}</summary>
+<details id="manage-lists"><summary>Manage lists{% if item.memberships %} · {{ item.memberships|length }}{% endif %}</summary>
 {% for member in item.memberships %}<form method="post" action="{{ url_for('main.membership',item_id=item.id) }}" class="inline-form">
 {{ ui.csrf() }}<input type="hidden" name="list_id" value="{{ member.list_id }}"><a href="{{ url_for('main.list_view',list_id=member.list_id) }}">{{ member.custom_list.name }}</a><button class="quiet" name="action" value="remove">Remove</button></form>{% endfor %}
 <form method="post" action="{{ url_for('main.membership',item_id=item.id) }}" class="inline-form" data-dirty>{{ ui.csrf() }}
@@ -102,7 +194,5 @@
 <a class="button secondary" href="{{ url_for('main.download_item',item_id=item.id) }}">Download data</a>
 {% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.item_metadata',item_id=item.id,mapping=mapping.id) }}" data-modal>Refresh {{ provider_info[mapping.provider].name }}</a>{% endfor %}
 <button type="button" class="button secondary" data-provider data-kind="{{ kind }}" data-query="{{ item.title.title }}" data-year="{{ item.title.release_year or '' }}" data-platform="{{ item.platform.name if item.platform else '' }}" data-target="{{ url_for('main.item_metadata',item_id=item.id) }}">Search for metadata</button>
-<form method="post" action="{{ url_for('main.delete_item',item_id=item.id) }}" {% if prefs.confirm %}data-confirm="Delete this item from Shelfspace?"{% endif %}>{{ ui.csrf() }}<button class="button danger">Delete item</button></form>
-</div>
 </div>
 {% endblock %}

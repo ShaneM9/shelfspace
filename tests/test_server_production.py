@@ -73,6 +73,7 @@ def test_private_routes_require_owner(profile):
                  "/settings/transfer/activate", "/auth/password", "/auth/logout"):
         assert client.post(path, base_url=ORIGIN, headers={"Origin": ORIGIN}).status_code == 401, path
     assert client.get("/static/app.css", base_url=ORIGIN).status_code == 200
+    assert client.get("/static/library.css", base_url=ORIGIN).status_code == 200
     assert client.get("/health", base_url=ORIGIN).json == {"status": "ok"}
     assert login(client).status_code == 303
     assert write(client, "/item/new", title="Owner's example", kind="movie").status_code == 302

@@ -156,7 +156,7 @@ def test_startup_snapshots_old_data_and_refuses_unknown_revision(make_app, tmp_p
         assert connection.execute("SELECT value FROM app_settings WHERE key = 'currency'").fetchone() == ('"EUR"',)
 
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0006",)
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0009",)
         connection.execute("UPDATE alembic_version SET version_num = '9999'")
         connection.commit()
     with pytest.raises(RuntimeError, match="Unsupported Shelfspace database revision"):

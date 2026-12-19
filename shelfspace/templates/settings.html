@@ -122,6 +122,21 @@
 </section>
 <section class="settings-card" id="storage"><h2>Storage and maintenance</h2>{% if capabilities.desktop_lifecycle == "available" %}<p class="data-path">{{ data_directory }}</p>{% endif %}
 <dl class="facts">{% for name in ['database','artwork','thumbnail','screenshot','temporary','assets'] %}<div><dt>{{ name|capitalize }}</dt><dd>{{ sizes[name] if name=='assets' else '%.2f MB'|format(sizes[name] / 1048576) }}</dd></div>{% endfor %}</dl>
+<div class="settings-subsection">
+  <h3 class="settings-minor-heading">Offline TV artwork</h3>
+  <p><strong data-art-coverage>{{ tv_art.saved }} of {{ tv_art.total }}</strong> linked season posters and episode images saved locally.</p>
+  <p>Download missing artwork from enabled providers. You can stop after any season and resume later.</p>
+  {% if tv_art.expiry %}<p class="muted">The first TMDB season cache expires on {{ tv_art.expiry }}. Use <strong>Refresh season</strong> in Season details to renew the 180-day cache.</p>{% endif %}
+  <form action="{{ url_for('main.offline_artwork') }}" method="post" data-offline-art>
+    {{ ui.csrf() }}
+    <div class="settings-actions">
+      <button class="button secondary" type="submit">Download missing TV artwork</button>
+      <button class="button secondary" type="button" hidden>Stop after season</button>
+    </div>
+    <progress class="meter" aria-label="TV artwork download" hidden></progress>
+    <output aria-live="polite"></output>
+  </form>
+</div>
 <form action="{{ url_for('main.maintain') }}" method="post" class="inline-form">{{ ui.csrf() }}
 <label>Maintenance action<select name="action"><option value="temp">Clear temporary caches</option><option value="orphans">Remove unreferenced titles and artwork</option><option value="thumbnails">Rebuild thumbnails</option><option value="screenshots">Delete optional screenshots</option><option value="tmdb">Clear cached TMDB metadata and artwork</option></select></label>
 <label class="check"><input type="checkbox" name="confirm" value="yes" required>Confirm action</label><button class="button secondary">Run</button></form>

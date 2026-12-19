@@ -105,6 +105,7 @@ def title_fk():
 
 class GameDetails(db.Model):
     title_id = title_fk()
+    classification = db.Column(db.String)
     storyline = db.Column(db.Text)
     franchise = db.Column(db.String)
     modes = db.Column(db.String)
@@ -126,6 +127,7 @@ class MovieDetails(db.Model):
 class TVDetails(db.Model):
     __tablename__ = "tv_details"
     title_id = title_fk()
+    classification = db.Column(db.String)
     last_air_date = db.Column(db.Date)
     status = db.Column(db.String)
     seasons = db.Column(db.Integer)
@@ -164,6 +166,8 @@ class Item(db.Model):
     personal_rating = db.Column(db.Float)
     notes = db.Column(db.Text)
     progress = db.Column(db.String)
+    watch_position_seconds = db.Column(db.Integer)
+    watch_duration_seconds = db.Column(db.Integer)
     progress_percent = db.Column(db.Integer)
     progress_source = db.Column(db.String)
     progress_updated_at = db.Column(db.DateTime, index=True)
@@ -183,8 +187,21 @@ class Item(db.Model):
     title = db.relationship(Title)
     platform = db.relationship(Platform)
     format = db.relationship(Format)
+    seasons = db.relationship("Season", cascade="all, delete-orphan", order_by="Season.number")
     television = db.relationship("TelevisionOwnership", uselist=False, cascade="all, delete-orphan")
     memberships = db.relationship("Membership", back_populates="item", passive_deletes=True)
+
+    @property
+    def wish_season(self):
+        if self.ownership_status != "wishlist" or self.title.media_type != "tv" or not self.television:
+            return None
+        from .analytics_storage import selected_seasons
+        scope = self.television.scope
+        if scope == "Season":
+            scope = "Individual season"
+        numbers = selected_seasons(scope, self.television.selection)
+        if numbers:
+            return ", ".join(f"S{number:02}" for number in sorted(numbers))
 
     @property
     def preview(self):
@@ -205,6 +222,43 @@ class Item(db.Model):
         if self.title.media_type == "game" and self.platform:
             return self.platform.ratio
         return self.format.ratio if self.format else .69
+
+
+class Season(db.Model):
+    __tablename__ = "tv_seasons"
+    item_id = db.Column(db.ForeignKey("collection_items.id", ondelete="CASCADE"), primary_key=True)
+    number = db.Column(db.Integer, primary_key=True)
+    episode_count = db.Column(db.Integer)
+    progress = db.Column(db.String)
+    provider = db.Column(db.String)
+    poster = db.Column(db.String)
+    episodes = db.Column(db.JSON)
+    expires_at = db.Column(db.DateTime)
+    artwork = db.relationship("SeasonArtwork", cascade="all, delete-orphan", passive_deletes=True)
+
+
+class SeasonArtwork(db.Model):
+    """Provider image for a season (episode zero) or an episode."""
+    __tablename__ = "tv_season_artwork"
+    item_id = db.Column(db.Integer, primary_key=True)
+    season = db.Column(db.Integer, primary_key=True)
+    episode = db.Column(db.Integer, primary_key=True)
+    asset_id = db.Column(db.ForeignKey("artwork_assets.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset = db.relationship(Artwork)
+    __table_args__ = (db.ForeignKeyConstraint(["item_id", "season"], ["tv_seasons.item_id", "tv_seasons.number"],
+                                             ondelete="CASCADE"),)
+
+
+class SeasonEdit(db.Model):
+    """Episode zero holds the season poster, including for legacy ownership selections."""
+    __tablename__ = "tv_season_edits"
+    item_id = db.Column(db.ForeignKey("collection_items.id", ondelete="CASCADE"), primary_key=True)
+    season = db.Column(db.Integer, primary_key=True)
+    episode = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String)
+    summary = db.Column(db.Text)
+    image_id = art_fk()
+    image = db.relationship(Artwork)
 
 
 class TelevisionOwnership(db.Model):

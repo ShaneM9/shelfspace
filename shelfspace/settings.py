@@ -14,11 +14,12 @@ from .backups import make_backup, restore
 from .catalogue import SORTS, scalar
 from .config import DEFAULTS, PLATFORMS, RATIOS, ROLES
 from .images import cleanup, store
-from .models import Artwork, Format, Item, Platform, Setting, Title, TitleArtwork, Usage, db
+from .models import Artwork, Format, Item, Platform, Season, Setting, Title, TitleArtwork, Usage, db
 from .providers import CREDENTIALS, ProviderError, credentials
 from .provider_info import DEFAULT_ORDERS, PROVIDERS, ordered
 from .libretro import PLATFORMS as LIBRETRO_PLATFORMS
 from .routes import all_rows, bp, get, locked, visible_choices
+from .season_artwork import IMAGE_HOSTS, artwork_plan, artwork_urls, download_pictures, missing_images
 
 OPTIONS = {
     "progress_indicators": ("Shelf progress indicators", {"both": "Status and progress", "status": "Status only",
@@ -77,7 +78,8 @@ def settings():
                            providers=PROVIDERS, usage={row.provider: row for row in all_rows(Usage)},
                            catalogue=catalogue, libretro_platforms=libretro_platform_choices(),
                            orders={kind: ordered(kind, preferences()) for kind in DEFAULT_ORDERS},
-                           status=status, data_directory=current_app.config["DATA_DIR"], sizes=sizes())
+                           status=status, data_directory=current_app.config["DATA_DIR"], sizes=sizes(),
+                           tv_art=artwork_plan(preferences()))
 
 
 @bp.post("/settings/preferences")
@@ -246,6 +248,29 @@ def format_settings(identifier=None):
     return redirect(url_for("main.settings", _anchor="formats"))
 
 
+@bp.post("/settings/season-artwork")
+@locked
+def offline_artwork():
+    """Explicit, resumable download in season-sized transactions. Never accept URLs from the browser."""
+    prefs = preferences()
+    service = current_app.extensions["providers"]
+    if request.form.get("action") == "plan":
+        return artwork_plan(prefs)
+    if request.form.get("action") != "save":
+        abort(400)
+    item_id = request.form.get("item", type=int)
+    number = request.form.get("number", type=int)
+    if item_id is None or number is None:
+        abort(400)
+    row = db.get_or_404(Season, (item_id, number))
+    if row.provider not in IMAGE_HOSTS or row.provider not in service.available("tv", prefs):
+        abort(409)
+    adapter = service.adapter("tv", prefs, row.provider)
+    result = download_pictures(row, adapter, prefs, missing_images(row, artwork_urls(row)))
+    db.session.commit()
+    return result
+
+
 @bp.post("/settings/maintain")
 @locked
 def maintain():
@@ -273,6 +298,7 @@ def maintain():
         from .models import External, ProviderField, now
         from .retention import expire
         moment = now()
+        db.session.execute(db.update(Season).where(Season.provider == "tmdb").values(expires_at=moment))
         db.session.execute(db.update(ProviderField).where(ProviderField.provider == "tmdb").values(expires_at=moment))
         db.session.execute(db.update(External).where(External.provider == "tmdb").values(expires_at=moment))
         db.session.execute(db.update(Artwork).where(Artwork.source == "tmdb").values(expires_at=moment))

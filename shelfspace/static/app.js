@@ -88,40 +88,98 @@ function initializeProviderPanels(scope) {
   }
 }
 
-function initializeOverview(scope) {
-  const overview = scope.querySelector("[data-overview]");
-  if (!overview || overview.dataset.ready) return;
-  overview.dataset.ready = "true";
-  const description = overview.querySelector("[data-description]");
-  const toggle = overview.querySelector("[data-description-toggle]");
-  function update() {
-    if (toggle.getAttribute("aria-expanded") === "false") {
-      toggle.hidden = description.scrollHeight <= description.clientHeight + 1;
-    }
-  }
-  toggle.addEventListener("click", () => {
-    const expanded = toggle.getAttribute("aria-expanded") === "false";
-    toggle.setAttribute("aria-expanded", String(expanded));
-    description.classList.toggle("expanded", expanded);
-    toggle.textContent = expanded ? "Show Less" : "Read More";
-    if (!expanded) update();
-  });
-  update();
-  const observer = new ResizeObserver(() => {
-    if (!overview.isConnected) observer.disconnect();
-    else update();
-  });
-  observer.observe(description);
+const menu = document.querySelector(".menu-toggle");
+const backTop = document.querySelector(".back-top");
+
+function setNavigation(expanded) {
+  menu.setAttribute("aria-expanded", String(expanded));
+  document.body.classList.toggle("nav-expanded", expanded);
 }
+menu.addEventListener("click", () => setNavigation(menu.getAttribute("aria-expanded") !== "true"));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !document.querySelector("dialog[open]") && menu.getAttribute("aria-expanded") === "true") {
+    setNavigation(false);
+    menu.focus();
+  }
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest("#library-nav, .menu-toggle") && matchMedia("(max-width: 900px)").matches) setNavigation(false);
+  const play = event.target.closest("button[data-play]");
+  if (play) {
+    const { play: item, season, episode } = play.dataset;
+    play.dispatchEvent(new CustomEvent("shelfspace:play", { bubbles: true, detail: { item, season, episode } }));
+  }
+  if (event.target.closest("[data-manage-lists]")) document.querySelector("#manage-lists").open = true;
+  if (event.target.closest("[data-add-season]")) document.querySelector(".season-dialog").showModal();
+  const season = event.target.closest("[data-quick-season]");
+  if (season) {
+    const quick = document.querySelector(".quick-season");
+    const { quickSeason: number, owned, wishlist } = season.dataset;
+    const removing = Boolean(owned || wishlist);
+    const [add, remove] = quick.querySelectorAll("form");
+    quick.querySelector("h2").textContent = (removing ? "Remove" : "Add") + " Season " + number.padStart(2, "0");
+    add.hidden = removing;
+    remove.hidden = !removing;
+    (removing ? remove : add).elements.number.value = number;
+    for (const button of remove.querySelectorAll("[name=destination]")) {
+      button.hidden = !season.dataset[button.value];
+      button.dataset.copyId = season.dataset[button.value] || "";
+    }
+    remove.querySelector("[data-remove-warning]").hidden = !owned;
+    quick.showModal();
+  }
+});
+function updateBackTop() {
+  backTop.hidden = window.scrollY <= 0;
+}
+window.addEventListener("scroll", updateBackTop, { passive: true });
+new ResizeObserver(updateBackTop).observe(document.body);
+backTop.addEventListener("click", () => {
+  const reduced = document.body.classList.contains("no-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" });
+});
+document.addEventListener("change", async event => {
+  const select = event.target;
+  const form = select.closest("[data-status]");
+  if (!form) return;
+  // A quick close or next-title click must not cancel the save.
+  const data = new FormData(form);
+  const meter = form.querySelector("progress");
+  const preview = dialog.contains(form);
+  select.disabled = true;
+  form.querySelector(".error")?.remove();
+  try {
+    const response = await fetch(form.action, {
+      method: "POST", body: data, headers: { "Accept": "application/json" }
+    });
+    if (!response.ok) throw new Error("Save failed");
+    meter.value = (await response.json()).value;
+    if (preview && !form.isConnected && !dialog.open) await refreshLibrary();
+    else if (preview) libraryChanged = true;
+  } catch {
+    select.selectedIndex = meter.value / 50;
+    const scope = form.isConnected ? form : document.querySelector("#page-content");
+    const warning = node("p", "notice error", "Status could not be saved. Please try again.");
+    warning.setAttribute("role", "alert");
+    scope.prepend(warning);
+  } finally {
+    select.disabled = false;
+  }
+});
+document.addEventListener("error", event => {
+  if (event.target.matches?.(".provider-still")) event.target.hidden = true;
+}, true);
 
 function initialize(scope) {
-  initializeOverview(scope);
   enhanceNumberFields(scope);
   rememberForms(scope);
   initializeProviderPanels(scope);
   const media = scope.querySelector("[data-media-type]");
   if (media) {
     const group = media.form.querySelector("[data-platform-group]");
+    const seasonHint = media.form.querySelector("[data-season-hint]");
+    seasonHint.hidden = media.value !== "tv";
+    if (media.form.elements.wish_season) media.form.elements.wish_season.disabled = seasonHint.hidden;
     group.hidden = media.value !== "game";
     group.querySelector("select").disabled = group.hidden;
   }
@@ -185,6 +243,11 @@ function visitDialog(url, trigger, form) {
     if (controller.signal.aborted) return;
     const main = source.querySelector("#page-content");
     const body = main?.querySelector("[data-dialog-title]");
+    if (response.redirected && form && itemId(response.url) && location.pathname.startsWith("/item/") &&
+        !form.closest(".item-body")) {
+      window.location.assign(response.url);
+      return;
+    }
     if (!body && response.redirected) {
       if (form && new URL(url, location.href).pathname.endsWith("/delete") &&
           document.querySelector("[data-shelf-stream]")) {
@@ -206,10 +269,6 @@ function visitDialog(url, trigger, form) {
     if (focusTarget.tagName === "H1") focusTarget.tabIndex = -1;
     focusTarget.focus({ preventScroll: true });
   }).catch(error => {
-    if (form?.matches("[data-personal]") && form.isConnected) {
-      delete form.dataset.saving;
-      form.querySelector("button[type=submit]").disabled = false;
-    }
     if (error.name !== "AbortError") {
       dialogContent.prepend(node("p", "notice error", "Shelfspace could not load that view. Try again."));
     }
@@ -261,7 +320,7 @@ async function refreshLibrary() {
 dialog.addEventListener("cancel", event => {
   if (!confirmDiscard(dialogContent)) event.preventDefault();
 });
-for (const surface of [dialog, providerDialog]) {
+for (const surface of [dialog, providerDialog, ...document.querySelectorAll(".quick-season, .season-dialog")]) {
   let startedOutside = false;
   function outside(event) {
     if (surface === dialog) return event.target === dialog;
@@ -477,7 +536,17 @@ document.addEventListener("click", event => {
 document.addEventListener("submit", event => {
   const form = event.target;
   if (event.defaultPrevented || form === providerForm) return;
-  if (form.matches("[data-personal]") && form.dataset.saving) { event.preventDefault(); return; }
+  if (form.matches(".quick-season form")) {
+    if (form.elements.copy_id) form.elements.copy_id.value = event.submitter.dataset.copyId;
+    if (form.getAttribute("aria-busy") === "true") return event.preventDefault();
+    form.setAttribute("aria-busy", "true");
+    event.submitter.textContent = "Saving…";
+  }
+  if (form.matches("[data-season-lookup]")) {
+    const button = form.querySelector("button");
+    button.textContent = form.action.endsWith("/refresh") ? "Refreshing season…" : "Adding season…";
+    button.disabled = true;
+  }
   if (form.matches("[data-catalogue-refresh]")) form.querySelector("output").textContent = "Downloading or checking the platform index…";
   if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
     event.preventDefault();
@@ -487,10 +556,7 @@ document.addEventListener("submit", event => {
   event.preventDefault();
   delete form.dataset.changed;
   visitDialog(form.action, null, form);
-  if (form.matches("[data-personal]")) {
-    form.dataset.saving = "true";
-    form.querySelector("button[type=submit]").disabled = true;
-  }
+
 });
 
 document.addEventListener("input", event => {
@@ -758,3 +824,69 @@ if (updatePanel?.dataset.updatePoll === "yes") {
   }
   window.setTimeout(pollUpdate, 2500);
 }
+
+const offlineArt = document.querySelector("[data-offline-art]");
+offlineArt?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const start = offlineArt.querySelector("[type=submit]");
+  const stop = offlineArt.querySelector("[type=button]");
+  const progress = offlineArt.querySelector("progress");
+  const status = offlineArt.querySelector("output");
+  if (start.disabled) return;
+  let stopping = false;
+  let saved = 0;
+  let missing = 0;
+  start.disabled = true;
+  stop.hidden = false;
+  stop.onclick = () => {
+    stopping = true;
+    stop.disabled = true;
+    status.textContent = "Stopping after this season…";
+  };
+  async function post(action, job) {
+    const data = new FormData(offlineArt);
+    data.set("action", action);
+    if (job) {
+      data.set("item", job.item);
+      data.set("number", job.number);
+    }
+    const response = await fetch(offlineArt.action, {method: "POST", body: data});
+    if (!response.ok) throw new Error("Download interrupted");
+    return response.json();
+  }
+  try {
+    status.textContent = "Checking local artwork…";
+    const plan = await post("plan");
+    const {jobs, disabled} = plan;
+    const coverage = document.querySelector("[data-art-coverage]");
+    coverage.textContent = plan.saved + " of " + plan.total;
+    const total = jobs.reduce((sum, job) => sum + job.count, 0);
+    progress.max = total || 1;
+    progress.value = 0;
+    progress.hidden = !total;
+    for (const job of jobs) {
+      if (stopping) break;
+      status.textContent = "Checked " + progress.value + " of " + total + " images. Keep this page open.";
+      const result = await post("save", job);
+      saved += result.saved;
+      coverage.textContent = (plan.saved + saved) + " of " + plan.total;
+      missing += result.missing;
+      progress.value += job.count;
+      if (result.stopped) {
+        stopping = true;
+        break;
+      }
+    }
+    status.textContent = (stopping ? "Stopped. " : "") +
+      (total ? saved + " images saved. " : "No missing images from enabled providers. ") +
+      (disabled ? disabled + " images need a disabled provider. " : "") +
+      (missing || stopping ? "Run again later to retry missing images." : "");
+  } catch {
+    status.textContent = "Download interrupted. Completed seasons are saved. Run again to resume.";
+  } finally {
+    start.disabled = false;
+    stop.disabled = false;
+    stop.hidden = true;
+    stop.onclick = null;
+  }
+});

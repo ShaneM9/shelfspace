@@ -7,17 +7,38 @@
 <title>{% block title %}Shelfspace{% endblock %}</title>
 <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='library.css') }}">
 <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
-<body class="{{ 'no-motion' if not prefs.motion }}" style="--accent:{{ prefs.accent }}">
+<body class="library-shell {{ 'no-motion' if not prefs.motion }}" style="--accent:{{ prefs.accent }}">
 {% from "_components.html" import icon, app_footer with context %}
 <header class="topbar">
-  <a class="brand" href="{{ url_for('main.home') }}"><img src="{{ url_for('static',filename='logo.svg') }}" alt="" width="39" height="39"><strong>Shelfspace</strong></a>
-  <nav aria-label="Main navigation">
-    <a href="{{ url_for('main.search') }}" data-modal aria-label="Search">{{ icon('search') }} <span>Search</span></a>
-    <a href="{{ url_for('main.settings') }}" aria-label="Settings">{{ icon('settings') }} <span>Settings</span></a>
-  </nav>
+  <button class="menu-toggle" type="button" aria-controls="library-nav" aria-expanded="false" aria-label="Toggle navigation" title="Toggle navigation">
+    <img src="{{ url_for('static',filename='logo.svg') }}" alt="" width="39" height="39">
+  </button>
+  <a class="brand" href="{{ url_for('main.home') }}"><strong>Shelfspace</strong></a>
+  <a class="global-search" href="{{ url_for('main.search') }}" {% if request.endpoint != "owner.login" %}data-modal{% endif %} aria-label="Search">{{ icon('search') }} <span>Search your library</span><kbd>/</kbd></a>
 </header>
+{% macro destination(symbol, label, href) %}
+<a href="{{ href }}" aria-label="{{ label }}" title="{{ label }}"{% if request.path==href or (symbol in ('game','tv','movie') and kind==symbol and status=='owned') or (symbol=='home' and request.path=='/') %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
+{% endmacro %}
+<nav id="library-nav" aria-label="Main navigation">
+  <div class="nav-scroll">
+    {{ destination('home','Home',url_for('main.home')) }}
+    {{ destination('movie','Movies',url_for('main.landing',kind='movie')) }}
+    {{ destination('tv','TV Shows',url_for('main.landing',kind='tv')) }}
+    {% for feature in ['sports','music'] %}{{ destination(feature,feature|title,url_for('main.coming_soon',feature=feature)) }}{% endfor %}
+    {{ destination('game','Games',url_for('main.landing',kind='game')) }}
+    <hr>
+    {{ destination('lists','My Lists',url_for('main.lists')) }}
+    {{ destination('bookmark','Wishlist',url_for('main.wishlist')) }}
+    <hr>
+    {{ destination('glasses','Stats for Nerds',url_for('main.analytics_stats')) }}
+    {{ destination('popcorn','Just for Fun',url_for('main.analytics_fun')) }}
+  </div>
+  <div class="nav-end"><hr>{{ destination('settings','Settings',url_for('main.settings')) }}</div>
+</nav>
+<button type="button" class="glass-control back-top" title="Back to top" aria-label="Back to top" hidden>{{ icon('up') }}</button>
 <main id="page-content">
   {% block notices %}
   {% with messages = get_flashed_messages(with_categories=true) %}

@@ -25,6 +25,10 @@ class ProviderError(ValueError):
     pass
 
 
+class ProviderThrottled(ProviderError):
+    pass
+
+
 def credentials(provider, form=None, remove=False):
     fields = CREDENTIALS[provider]
     profile = current_app.config["EDITION_PROFILE"]
@@ -111,10 +115,13 @@ class Transport:
     def __init__(self, name, rate, concurrent):
         self.name = name
         self.gate = Gate(rate, concurrent)
+        self.cooldown = 0
 
     def request(self, method, url, *, image=False, catalogue=False, **kwargs):
         if image and not image_url_allowed(url):
             raise ProviderError("The artwork address is invalid.")
+        if time.monotonic() < self.cooldown:
+            raise ProviderThrottled("The provider is rate-limiting requests. Try again later.")
         for attempt in range(3):
             code, wait = 0, None
             try:
@@ -140,6 +147,9 @@ class Transport:
             except (requests.RequestException, UnicodeError, json.JSONDecodeError):
                 code = 0
             usage(self.name, f"HTTP {code}" if code else "offline")
+            if code == 429 and image:
+                self.cooldown = time.monotonic() + max(60, retry_delay(wait, attempt))
+                raise ProviderThrottled("The provider is rate-limiting requests. Try again later.")
             if code == 401:
                 raise ProviderError("The provider rejected these credentials.")
             if code not in (0, 429, 500, 502, 503, 504):
@@ -149,7 +159,8 @@ class Transport:
                 break
             time.sleep(delay)
         if code == 429:
-            raise ProviderError("The provider is rate-limiting requests. Try again later.")
+            self.cooldown = time.monotonic() + max(60, retry_delay(wait, attempt))
+            raise ProviderThrottled("The provider is rate-limiting requests. Try again later.")
         raise ProviderError("The provider is unavailable. Your local collection is still accessible.")
 
 
@@ -253,7 +264,7 @@ class TMDB:
     name = "tmdb"
 
     def __init__(self):
-        self.http = Transport(self.name, 5, 3)
+        self.http = Transport(self.name, 2.9, 1)
         self.image_config = None
         self.config_lock = threading.Lock()
 
@@ -290,7 +301,7 @@ class TMDB:
     def details(self, kind, identifier, language):
         movies = kind == "movie"
         row = self.get(f"{kind}/{int(identifier)}", language=language,
-                       append_to_response="credits,release_dates" if movies else "credits")
+                       append_to_response="credits,release_dates" if movies else "credits,content_ratings")
         credits = row.get("credits", {})
         metadata = {
             "title": row.get("title" if movies else "name"),
@@ -310,7 +321,9 @@ class TMDB:
                             director=names([c for c in credits.get("crew", []) if c.get("job") == "Director"]),
                             classification=classifications[0] if classifications else None)
         else:
-            metadata.update(runtime_minutes=(row.get("episode_run_time") or [None])[0],
+            ratings = row.get("content_ratings", {}).get("results", [])
+            classification = next((r["rating"] for r in ratings if r.get("iso_3166_1") == "GB" and r.get("rating")), None)
+            metadata.update(classification=classification, runtime_minutes=(row.get("episode_run_time") or [None])[0],
                             last_air_date=row.get("last_air_date"), status=row.get("status"),
                             seasons=row.get("number_of_seasons"), episodes=row.get("number_of_episodes"),
                             season_info=[{key: s.get(key) for key in ("name", "season_number", "air_date", "episode_count")}
@@ -318,6 +331,13 @@ class TMDB:
         artwork = {"cover": self.art(row.get("poster_path"), "poster_sizes", 780),
                    "backdrop": self.art(row.get("backdrop_path"), "backdrop_sizes", 1280)}
         return metadata, artwork, f"https://www.themoviedb.org/{kind}/{identifier}"
+
+    def season(self, identifier, number, language):
+        row = self.get(f"tv/{int(identifier)}/season/{number}", language=language)
+        episodes = [{"number": entry.get("episode_number"), "title": entry.get("name"),
+                     "summary": entry.get("overview"), "image": self.art(entry.get("still_path"), "still_sizes", 300)}
+                    for entry in row.get("episodes") or []]
+        return self.art(row.get("poster_path"), "poster_sizes", 342), episodes
 
     def artwork(self, kind, identifier, language):
         images = self.get(f"{kind}/{int(identifier)}/images", include_image_language=f"{language.split('-')[0]},en,null")

@@ -18,7 +18,7 @@ from .config import ROLES
 from .models import db as models
 from .provider_info import DEFAULT_ORDERS
 
-SCHEMAS = ("0004", "0005", "0006")
+SCHEMAS = ("0004", "0005", "0006", "0007", "0008", "0009")
 MIB = 1024 ** 2
 DATABASE_LIMIT = 512 * MIB
 ART_LIMIT = 20 * MIB
@@ -226,6 +226,31 @@ def public_links(value):
             if isinstance(value, list) else [])
 
 
+def clean_episode_data(db):
+    from .providers import image_url_allowed
+
+    def clean_image(value):
+        return value if isinstance(value, str) and image_url_allowed(value) else None
+
+    for key, poster, raw in db.execute("SELECT rowid, poster, episodes FROM tv_seasons"):
+        episodes = decode_setting(raw) if raw is not None else None
+        if episodes is not None:
+            episodes = records(episodes, ("title", "summary", "number", "image"))
+            for entry in episodes:
+                entry["image"] = clean_image(entry.get("image"))
+        db.execute("UPDATE tv_seasons SET poster=?, episodes=? WHERE rowid=?",
+                   (clean_image(poster), json.dumps(episodes) if episodes is not None else None, key))
+
+
+def art_references(connection):
+    references = ART_REFERENCES
+    if connection.execute("PRAGMA table_info(tv_season_edits)").fetchone():
+        references += " UNION SELECT image_id FROM tv_season_edits"
+    if connection.execute("PRAGMA table_info(tv_season_artwork)").fetchone():
+        references += " UNION SELECT asset_id FROM tv_season_artwork"
+    return references
+
+
 def normalise(path, *, remove_orphans=False):
 
     with closing(sqlite3.connect(path)) as db:
@@ -245,6 +270,8 @@ def normalise(path, *, remove_orphans=False):
                 safe = portable_url(link)
                 if safe != link:
                     db.execute(f"UPDATE {table} SET {column}=? WHERE rowid=?", (safe, identifier))
+        if db.execute("PRAGMA table_info(tv_seasons)").fetchone():
+            clean_episode_data(db)
         transforms = (
             ("game_details", "links", public_links),
             ("game_details", "platform_releases", lambda value: records(value, ("platform", "date"))),
@@ -259,7 +286,7 @@ def normalise(path, *, remove_orphans=False):
                 if value is not None and (portable := transform(value)) != value:
                     db.execute(f"UPDATE {table} SET {column}=? WHERE rowid=?", (json.dumps(portable), identifier))
         if remove_orphans:
-            db.execute(f"DELETE FROM artwork_assets WHERE id NOT IN ({ART_REFERENCES} EXCEPT SELECT NULL)")
+            db.execute(f"DELETE FROM artwork_assets WHERE id NOT IN ({art_references(db)} EXCEPT SELECT NULL)")
         db.commit()
         db.execute("VACUUM")
 
@@ -289,7 +316,7 @@ def inspect_collection(path, revision, scratch):
         check_schema(db, revision, scratch)
         if next(preferences_to_remove(db), None) is not None or db.execute("SELECT 1 FROM provider_usage LIMIT 1").fetchone():
             raise TransferError("The archive contains invalid preferences or non-portable settings.")
-        if db.execute(f"SELECT 1 FROM artwork_assets WHERE id NOT IN ({ART_REFERENCES} EXCEPT SELECT NULL) LIMIT 1").fetchone():
+        if db.execute(f"SELECT 1 FROM artwork_assets WHERE id NOT IN ({art_references(db)} EXCEPT SELECT NULL) LIMIT 1").fetchone():
             raise TransferError("The archive contains unreferenced artwork.")
         counts = {"game": 0, "movie": 0, "tv": 0}
         counts.update(db.execute("""SELECT media_type, COUNT(*) FROM collection_items JOIN media_titles

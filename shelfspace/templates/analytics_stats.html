@@ -51,7 +51,7 @@
 {% for title,rows,art in categories[key] %}
 <header class="ranking-banner analytics-art">{{ report.feature_art(art) }}<h3>{{ title }}</h3></header>
 {{ report.ranks(rows) }}{% else %}<p class="muted">No recorded rankings for {{ label|lower }} yet.</p>{% endfor %}
-{% if key=='movie' %}{% for title,rows in runtime_ranks %}<header class="ranking-banner analytics-art">{{ report.backdrop(rows[0].cover if rows else none) }}<h3>{{ title }}</h3></header>{{ report.title_ranks(rows,title,true) }}{% endfor %}{% endif %}
+{% if key=='movie' %}{% for title,rows,cover in runtime_ranks %}<header class="ranking-banner analytics-art">{{ report.backdrop(cover) }}<h3>{{ title }}</h3></header>{{ report.title_ranks(rows,title,true) }}{% endfor %}{% endif %}
 {% if key=='tv' %}{% set tv=measured.media.tv %}<h3>Known TV ownership</h3><dl class="metric-grid">
 {{ report.metric('Owned seasons',tv.seasons if tv.seasons is not none else 'Unavailable') }}
 {{ report.metric('Owned episodes',tv.episodes if tv.episodes is not none else 'Unavailable') }}

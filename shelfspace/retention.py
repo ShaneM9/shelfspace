@@ -5,7 +5,7 @@ from sqlalchemy import delete, exists, select, update
 
 from .catalogue import apply_metadata
 from .images import cleanup
-from .models import Artwork, CustomList, External, Item, Platform, ProviderField, Title, TitleArtwork, db, now
+from .models import Artwork, CustomList, External, Item, Platform, ProviderField, Season, SeasonArtwork, SeasonEdit, Title, TitleArtwork, db, now
 
 TMDB_LIFETIME = timedelta(days=180)
 
@@ -48,11 +48,17 @@ def expire():
             values.pop("release_year")
         apply_metadata(title, values)
 
+    expired_links = exists().where(Season.item_id == SeasonArtwork.item_id, Season.number == SeasonArtwork.season,
+                                   Season.expires_at <= moment)
+    removed = db.session.execute(delete(SeasonArtwork).where(expired_links).execution_options(synchronize_session=False))
+    db.session.execute(update(Season).where(Season.expires_at <= moment).values(
+        provider=None, episodes=None, poster=None, expires_at=None))
     expired_art = select(Artwork.id).where(Artwork.expires_at <= moment)
     has_expired_art = db.session.scalar(expired_art.limit(1)) is not None
     if has_expired_art:
+        db.session.execute(delete(SeasonArtwork).where(SeasonArtwork.asset_id.in_(expired_art)))
         for model, columns in ((Title, ("cover_id", "thumbnail_id")), (Item, ("cover_id", "thumbnail_id")),
-                               (Platform, ("logo_id",)), (CustomList, ("cover_id",))):
+                               (SeasonEdit, ("image_id",)), (Platform, ("logo_id",)), (CustomList, ("cover_id",))):
             for column in columns:
                 db.session.execute(update(model).where(getattr(model, column).in_(expired_art)).values({column: None}))
         db.session.execute(delete(TitleArtwork).where(TitleArtwork.asset_id.in_(expired_art)))
@@ -64,7 +70,7 @@ def expire():
                                  (Genre, media_genres.c.genre_id)):
             db.session.execute(delete(model).where(~exists().where(linked_id == model.id)))
         db.session.commit()
-    if has_expired_art:
+    if has_expired_art or removed.rowcount:
         cleanup()
 
 

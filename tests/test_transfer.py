@@ -90,6 +90,9 @@ def collection(app, client):
     owner = entry(client, "A game", "game", progress="Playing", progress_percent="42", notes="My note")
     movie = entry(client, "A film", purchase_url=f"https://example.com/movie?auth={SECRET}")
     tv = entry(client, "A series", "tv", progress="Watching", tv_scope="Season", tv_selection="2")
+    assert submit(client, f"/item/{tv}/season-count", seasons="3").status_code == 302
+    assert submit(client, f"/item/{tv}/seasons", number="3", progress="Watched").status_code == 302
+    assert submit(client, f"/item/{tv}/seasons", number="3", edit="yes", episode_count="12", progress="Watched").status_code == 302
     wish = entry(client, "A wishlist film", status="wishlist")
     image = io.BytesIO()
     Image.new("RGB", (64, 80), "purple").save(image, "PNG")
@@ -130,6 +133,20 @@ def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch)
     assert VERSIONS[destination].encode() in receiver.get("/about").data
     assert f"Shelfspace/{VERSIONS[origin]}" in source.extensions["providers"].adapters["wikidata"].user_agent
     owner, movie, tv, wish, art = collection(source, client)
+    still = io.BytesIO()
+    Image.new("RGB", (80, 64), "orange").save(still, "PNG")
+    still.seek(0)
+    assert submit(client, f"/item/{tv}/season/3/episode/1", title="Opening night", image=(still, "scene.png")).status_code == 302
+    from shelfspace.season_artwork import save_picture
+    with source.app_context():
+        season, = db.session.get(Item, tv).seasons
+        season.provider = "tvmaze"
+        season.poster = "https://static.tvmaze.com/poster.jpg"
+        poster_image = io.BytesIO()
+        Image.new("RGB", (64, 84), "blue").save(poster_image, "PNG")
+        poster_image.seek(0)
+        save_picture(season, 0, season.poster, poster_image, {"image_quality": 82})
+        db.session.commit()
     before_rows = snapshot_rows(source)
     entry(receiver, "Previous collection")
     with source.app_context():
@@ -149,7 +166,7 @@ def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch)
 
     ready = preview(target, receiver, archive)
     assert ready.preview.counts == {"game": 1, "movie": 1, "tv": 1, "wishlist": 1, "lists": 1}
-    assert ready.preview.artwork_count == 2
+    assert ready.preview.artwork_count == 4
     assert b"Archive validated" in receiver.get(TRANSFER).data
     assert b"Previous collection" in receiver.get("/home").data
     foreign = target.test_client()
@@ -161,6 +178,8 @@ def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch)
     assert b"Collection imported" in receiver.get(TRANSFER).data
     assert b"Previous collection" not in receiver.get("/home").data
     assert snapshot_rows(target) == before_rows
+    episode_page = receiver.get(f"/item/{tv}/season/3").text
+    assert "Opening night" in episode_page and 'class="provider-still" src="/art/' in episode_page
     with target.app_context():
         assert db.session.get(Item, owner).title.game.storyline == "Custom storyline"
         assert db.session.get(Item, owner).title.external[0].identifiers == {"IMDb": "tt123456"}
@@ -169,6 +188,10 @@ def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch)
         assert db.session.get(Item, movie).format.name == "Custom format"
         assert db.session.get(Item, movie).purchase_url == "https://example.com/movie"
         assert db.session.get(Item, tv).television.selection == "2"
+        season, = db.session.get(Item, tv).seasons
+        assert (season.number, season.episode_count, season.progress) == (3, 12, "Watched")
+        poster, = season.artwork
+        assert poster.episode == 0 and receiver.get(f"/art/{poster.asset_id}").status_code == 200
         assert db.session.get(Item, wish).ownership_status == "wishlist"
         assert db.session.scalar(db.select(CustomList)).memberships[0].item_id == owner
         assert db.session.get(Setting, "currency").value == "EUR"
