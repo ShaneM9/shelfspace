@@ -57,8 +57,8 @@ class LocalRelease(Release):
 
 def fixture_image(root, base, image, version, *, old=False, migration_failure=False):
     version_file = (ROOT / "shelfspace/version.py").read_text(encoding="utf-8").splitlines()
-    index = next(i for i, line in enumerate(version_file) if line.strip().startswith('"server":'))
-    version_file[index] = f'    "server": "{version}",'
+    index = next(i for i, line in enumerate(version_file) if line.startswith('PRODUCT_VERSION ='))
+    version_file[index] = f'PRODUCT_VERSION = "{version}"'
     (root / "version.py").write_text("\n".join(version_file) + "\n")
     commands = [f"FROM {base}", f'LABEL org.opencontainers.image.version="{version}"',
                 "COPY version.py /app/shelfspace/version.py"]

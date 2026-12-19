@@ -17,16 +17,18 @@ The default SE preview profile is `%LOCALAPPDATA%\Shelfspace SE` on Windows and 
 
 ## Fresh Docker installation
 
+Start with the [deployment bundle](INSTALL.md) when available. Published bundles pin the image digest in both Compose and the example environment. The source checkout defaults to the stable `latest` tag. During a beta use an explicit version or a local build. NAS operation still requires a separate deployment rehearsal.
+
 Use a Linux AMD64 Docker engine and Docker Compose. Choose a persistent directory on a local filesystem with SQLite locking. On a Linux host:
 
 ```bash
-cp .env.example .env
+cp -n .env.example .env
 sudo install -d -m 0700 -o 10001 -g 10001 ./data
 ```
 
 Point `SHELFSPACE_PROFILE_PATH` at that directory if it differs from `./data`. The example starts with a loopback-only Docker port and `http://localhost:8766` as the browser origin. Choose the production settings before starting. An accidental missing host directory is rejected instead of being created by Compose.
 
-For a local build:
+For a local build from source, set `SHELFSPACE_IMAGE=shelfspace-se:local` in the project’s `.env` before running the following commands. Keep this setting for later restarts.
 
 ```bash
 docker compose -f compose.yaml -f compose.build.yaml build shelfspace
@@ -35,7 +37,7 @@ docker compose up -d shelfspace
 docker compose ps
 ```
 
-For a published deployment, set `SHELFSPACE_IMAGE=ghcr.io/shanem9/shelfspace@sha256:<published-digest>` and use `docker compose pull shelfspace` in place of the build. Runtime configuration uses the same Compose file in both cases. The [release guide](RELEASING.md) explains version tags, digest selection and GHCR access.
+For a published deployment, set `SHELFSPACE_IMAGE=ghcr.io/shanem9/shelfspace@sha256:<published-digest>` and use `docker compose pull shelfspace` in place of the build. Runtime configuration uses the same Compose file in both cases. The [release guide](https://github.com/ShaneM9/shelfspace/blob/main/RELEASING.md) explains version tags, digest selection and GHCR access.
 
 The offline `init` command provisions one owner and prompts for a 15–128 character password. There is no initial browser setup or default password. For automation, mount a protected temporary password file read-only into the one-time container and pass `init --password-file /run/secrets/owner-password`. Keep that file out of the profile, image, history and runtime service. Production `serve` starts only after the owner store and collection database exist. It can upgrade compatible database revisions. Open the configured browser URL and sign in with the owner password.
 
@@ -100,7 +102,7 @@ Export from **Settings → Backup and restore → Shelfspace Transfer** on Deskt
 
 ## Updates and rollback
 
-Open **Settings → Software Updates** to check the official public Server release catalogue and choose Stable or Beta. An optional [Shelfspace Updater host service](STAGE_5C_1.md#provision-the-optional-host-updater) supports owner-confirmed, signed image installation with complete-profile recovery. The procedure below remains available for ordinary Compose deployments, private release sources and offline recovery.
+Open **Settings → Software Updates** to check the official public Server release catalogue and choose Stable or Beta. An optional [Shelfspace Updater host service](https://github.com/ShaneM9/shelfspace/blob/main/STAGE_5C_1.md#provision-the-optional-host-updater) supports owner-confirmed, signed image installation with complete-profile recovery. The procedure below remains available for ordinary Compose deployments, private release sources and offline recovery.
 
 1. Stop the service and take a complete backup of the profile and separate deployment configuration.
 2. Choose and record the new immutable release version or digest in `.env`. Run `docker compose pull shelfspace` and `docker compose up -d --force-recreate shelfspace`.
@@ -124,7 +126,7 @@ docker compose up -d shelfspace
 
 Store complete backups on protected or encrypted storage. Copy the backup and the deployment configuration to the replacement Linux host. Extract the profile to a **new empty** directory using `sudo tar --numeric-owner --same-owner -xpf "$BACKUP_ARCHIVE" -C "$RESTORE_DIR"`, then point the original image and Compose configuration at it. Check UID/GID `10001:10001` and restrictive permissions. Start and verify sign-in, artwork and collection integrity. If recovering from a stolen credential or restoring an old security database, keep the service stopped and use `reset-password` before exposing it again.
 
-On the intended NAS, keep the live profile on the NVMe application volume and copy verified, protected backups to independent storage, which may include a separate HDD-backed volume. RAID 1 protects against a disk failure. Keep a further backup outside the NAS to protect against deletion, device loss or failure of the whole unit. Scheduling and UGOS paths are Stage 5D work.
+On the intended NAS, keep the live profile on the NVMe application volume and copy verified, protected backups to independent storage, which may include a separate HDD-backed volume. RAID 1 protects against a disk failure. Keep a further backup outside the NAS to protect against deletion, device loss or failure of the whole unit. Scheduling and UGOS paths are Stage 5E work.
 
 ## Troubleshooting
 
@@ -134,4 +136,4 @@ On the intended NAS, keep the live profile on the NVMe application volume and co
 - **Host, origin or HTTPS error:** Check the URL in the address bar, `SHELFSPACE_PUBLIC_URL`, preserved Host and the exact proxy peer IP. Never resolve a mismatch by trusting all proxy peers.
 - **Interrupted Transfer:** Restart the same profile. Recovery runs before serving requests. If startup reports it could not recover, keep the profile, recovery ZIP and marker intact. See [Transfer recovery](TRANSFER.md#interrupted-import).
 
-Contributors should keep collection functionality in the shared Flask app and edition-only lifecycle and security in their adapters. See the [Stage 5C completion report](STAGE_5C.md), [Stage 5D deployment runbook](STAGE_5D_RUNBOOK.md), [container security assessment](SECURITY_ASSESSMENT.md) and [database compatibility](DATABASE_SCHEMA.md).
+Contributors should keep collection functionality in the shared Flask app and edition-only lifecycle and security in their adapters. See the [Stage 5C completion report](https://github.com/ShaneM9/shelfspace/blob/main/STAGE_5C.md), [Stage 5E deployment runbook](https://github.com/ShaneM9/shelfspace/blob/main/STAGE_5D_RUNBOOK.md), [container security assessment](https://github.com/ShaneM9/shelfspace/blob/main/SECURITY_ASSESSMENT.md) and [database compatibility](https://github.com/ShaneM9/shelfspace/blob/main/DATABASE_SCHEMA.md).

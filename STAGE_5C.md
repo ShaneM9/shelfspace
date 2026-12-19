@@ -1,5 +1,7 @@
 # Stage 5C completion report
 
+> Historical report. See [current release instructions](RELEASING.md) and [Transfer compatibility](TRANSFER.md) for today’s version and schema policy.
+
 ## Baseline
 
 Work started on the clean `feature/server-edition` branch at `7fcb9a30076bdc873e06d46e25550e09a970bd53`. This commit is the recoverable pre-5C baseline. All 65 Windows tests passed before changes. GitHub reported success for the [existing edition-validation run at that commit](https://github.com/ShaneM9/shelfspace/actions/runs/49567611121).

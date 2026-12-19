@@ -1,5 +1,7 @@
 # Stage 5B completion report
 
+> Historical report. See [current release instructions](RELEASING.md) and [Transfer compatibility](TRANSFER.md) for today’s version and schema policy.
+
 ## Baseline and design
 
 Work started on `feature/server-edition` at clean revision `4995f541549c40535355ce6834f566a5c4c2aaa3`. That commit is the recoverable pre-5B baseline. All 40 existing tests passed before changes. The audit confirmed a shared Flask and SQLite application, separate locked Desktop and SE profiles, Alembic through revision 0006, hash-addressed WebP artwork, legacy ZIP backup and restore, and separate OS Keyring or process-environment provider secrets.

@@ -36,7 +36,7 @@ jobs:
       - name: Test the Linux app
         run: |
           python -m pip install -r requirements-server.txt -c requirements-container.txt pytest
-          python -m pytest -q tests/test_server_production.py tests/test_transfer.py tests/test_versions.py tests/test_update_catalog.py tests/test_host_updater.py
+          python -m pytest -q tests/test_server_production.py tests/test_transfer.py tests/test_versions.py tests/test_update_catalog.py tests/test_host_updater.py tests/test_product_release.py
           python -m pytest -q tests/test_shelfspace.py -k legacy_restore_rejects_extra_schema
       - name: Build and exercise the image
         id: build
@@ -48,7 +48,18 @@ jobs:
           docker build --platform linux/amd64 -t shelfspace-se:validated \
             --build-arg "RELEASE_VERSION=$version" --build-arg "SOURCE_REVISION=$revision" \
             --build-arg "SOURCE_REPOSITORY_URL=https://github.com/$GITHUB_REPOSITORY" .
+          docker run --rm --network none --entrypoint python shelfspace-se:validated -c '
+          from pathlib import Path
+          app = Path("/app")
+          assert (app / "shelfspace/static/logo.ico").is_file()
+          assert not (app / "shelfspace/desktop_credentials.py").exists()
+          assert not any(p.name == "__pycache__" or p.name.startswith(".env") or
+                         p.suffix in {".pyc", ".sqlite3", ".db", ".log", ".shelfspace"}
+                         for p in app.rglob("*"))'
           printf 'schema=%s\n' "$(python -c 'from shelfspace.backups import schema_head; print(schema_head())')" >> "$GITHUB_OUTPUT"
+          python release.py --repository "$GITHUB_REPOSITORY"
+          unzip -q "dist/Shelfspace-SE-v$version.zip" -d "$RUNNER_TEMP/deployment"
+          docker compose --env-file "$RUNNER_TEMP/deployment/.env.example" -f "$RUNNER_TEMP/deployment/compose.yaml" config --quiet
           docker compose -f compose.yaml -f compose.build.yaml config --quiet
           python -m tests.container_smoke shelfspace-se:validated
           sudo "$(command -v python)" -m tests.updater_container_smoke shelfspace-se:validated

@@ -1,10 +1,10 @@
 # Development status
 
-Current edition versions are defined in [version.py](shelfspace/version.py). The [README roadmap](README.md#-beta-status-and-roadmap) lists proposed follow-up work.
+The shared product version is defined in [version.py](shelfspace/version.py). The [README roadmap](README.md#-beta-status-and-roadmap) lists proposed follow-up work.
 
 ## Metadata provider revision
 
-The local-first collection, launcher, virtual shelves, artwork storage, wishlist and lists remain in place. Searches can use a preferred provider, pick an enabled provider or query all enabled providers. Existing collections migrate to schema revision `0005`. Metadata fields and artwork carry source provenance, with attribution in JSON and CSV exports and portable backups. Archives from schema `0004` are validated against that schema and upgraded in staging before restore.
+The local-first collection, launcher, virtual shelves, artwork storage, wishlist and lists remain in place. Searches can use a preferred provider, pick an enabled provider or query all enabled providers. Provider metadata was introduced in schema `0005`. The current schema is `0009`. Metadata fields and artwork carry source provenance, with attribution in JSON and CSV exports and portable backups. Archives from schema `0004` are validated against that schema and upgraded in staging before restore.
 
 | Provider | Status |
 | --- | --- |
@@ -64,6 +64,8 @@ See the [Stage 5A completion report](STAGE_5A.md) and [Server Edition guide](SER
 
 [Server Edition](SERVER_EDITION.md) has an authenticated, non-root Linux AMD64 Docker target and local provisioning, recovery and update procedures. See the [Stage 5C report](STAGE_5C.md) for validation and the remaining NAS deployment work.
 
-## Stage 5C release readiness
+## Stage 5D release engineering
 
-Desktop publishes a Windows release from `desktop-v*` tags. Server publishes a tested OCI image from `server-v*` tags. Both are validated against their independent edition versions and the main branch. The [release guide](RELEASING.md), [container security assessment](SECURITY_ASSESSMENT.md) and [Stage 5D runbook](STAGE_5D_RUNBOOK.md) cover the remaining approval and deployment checks.
+[One product tag](RELEASING.md) drives the Windows executable, deployment ZIP and GHCR image. [Update management](STAGE_5C_1.md) retains edition-specific safeguards. The [container assessment](SECURITY_ASSESSMENT.md) records scan limitations. The [NAS rehearsal](STAGE_5D_RUNBOOK.md) is Stage 5E and requires separate approval.
+
+Playback is outside this release. Server currently has a single owner and collection-level progress. Any future per-user access must define identities and authorisation separately. Provider availability must remain optional, with no impact on basic collection management or portability.

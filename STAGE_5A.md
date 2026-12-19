@@ -1,5 +1,7 @@
 ﻿# Stage 5A completion report
 
+> Historical report. See [current release instructions](RELEASING.md) and [Transfer compatibility](TRANSFER.md) for today’s version and schema policy.
+
 ## Architectural audit
 
 | Area | Findings before Stage 5A |

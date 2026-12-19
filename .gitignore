@@ -12,6 +12,8 @@ htmlcov/
 *.egg-info/
 /build/
 /dist/
+*.exe
+*.tar.zst
 
 # Local credentials and editor configuration
 .env

@@ -8,7 +8,7 @@ from shelfspace.analytics import Analytics
 from shelfspace.analytics_storage import project
 from shelfspace.backups import migrate_file
 from shelfspace.models import CustomList, External, Genre, Item, TVDetails, Title, db
-from test_shelfspace import add, app, client, identifier, image, submit
+from tests.test_shelfspace import add, app, client, identifier, image, submit
 
 DIALOG = {"X-Shelfspace-Dialog": "1"}
 

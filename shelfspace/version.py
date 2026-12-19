@@ -2,10 +2,8 @@
 
 import re
 
-VERSIONS = {
-    "desktop": "0.2.0-beta.1",
-    "server": "0.2.0-beta.1",
-}
+PRODUCT_VERSION = "0.2.0-beta.1"
+VERSIONS = dict.fromkeys(("desktop", "server"), PRODUCT_VERSION)
 
 SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?")
 
@@ -23,7 +21,25 @@ def version_for(edition):
     return version
 
 
+def product_version(tag=None):
+    version = version_for("desktop")
+    if version_for("server") != version or version != PRODUCT_VERSION:
+        raise ValueError("Both editions must match the product version.")
+    if tag is not None and tag != f"v{version}":
+        raise ValueError(f"Expected the product tag v{version}.")
+    return version
+
+
+def desktop_asset(version):
+    return f"Shelfspace-{version}-windows-amd64.exe"
+
+
+def server_asset(version):
+    return f"Shelfspace-SE-v{version}.zip"
+
+
 def version_for_tag(edition, tag):
+    """Validate a historical edition tag. New releases use product_version."""
     version = version_for(edition)
     if tag != f"{edition}-v{version}":
         raise ValueError(f"Expected the tag {edition}-v{version}.")
@@ -41,10 +57,13 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser(description="Read an edition version or validate its release tag.")
-    parser.add_argument("edition", choices=tuple(VERSIONS))
+    parser.add_argument("edition", choices=(*VERSIONS, "product"))
     parser.add_argument("--tag")
     args = parser.parse_args()
     try:
-        print(version_for_tag(args.edition, args.tag) if args.tag is not None else version_for(args.edition))
+        if args.edition == "product":
+            print(product_version(args.tag))
+        else:
+            print(version_for_tag(args.edition, args.tag) if args.tag is not None else version_for(args.edition))
     except ValueError as error:
         parser.error(str(error))

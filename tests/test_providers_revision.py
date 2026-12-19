@@ -11,7 +11,7 @@ from shelfspace.models import External, Item, Setting, db
 from shelfspace.open_providers import Wikidata
 from shelfspace.providers import ProviderError
 
-from test_shelfspace import add, app, client, identifier, image, submit
+from tests.test_shelfspace import add, app, client, identifier, image, submit
 
 
 def result(key, title, kind="tv", **kwargs):

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}About · Shelfspace{% endblock %}
 {% block content %}
-<div class="page-heading"><div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>About and credits</h1><p>{{ edition_profile.name }} {{ app_version }} · Your collection. Your universe.</p></div></div>
+<div class="page-heading"><div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a><h1>About and credits</h1><p>{{ edition_profile.name }}{% if capabilities.desktop_lifecycle == "available" %} Desktop Edition{% endif %} {{ app_version }} · Your collection. Your universe.</p></div></div>
 <div class="settings-card">
 {% if capabilities.server_administration == "available" %}
 <h2>Server runtime</h2>

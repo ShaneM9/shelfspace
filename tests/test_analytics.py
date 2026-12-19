@@ -14,7 +14,7 @@ from shelfspace.analytics_storage import Assumptions, measure_storage, project, 
 from shelfspace.models import (Company, Credit, CustomList, Format, GameDetails, Genre, Item,
                                MediaCompany, Membership, Person, Platform, TVDetails,
                                TelevisionOwnership, Title, db)
-from test_shelfspace import app, client, submit
+from tests.test_shelfspace import app, client, submit
 
 
 def seed():

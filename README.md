@@ -1,114 +1,25 @@
 # 📺 Shelfspace
 
-**Your collection. Your universe.** · **0.2.0-beta.1**
+Catalogue games, movies and TV shows, including multiple editions and individual seasons. Browse shelves, track progress, build lists and explore your collection with analytics. Manual entry and local search work offline. Metadata lookups and update checks use the network.
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-![Python 3.11 or newer](https://img.shields.io/badge/python-3.11%2B-blue)
-[![Version 0.2.0 beta 1](https://img.shields.io/badge/version-0.2.0--beta.1-violet)](shelfspace/version.py)
+## Choose an edition
 
-[Desktop and Server versions](shelfspace/version.py) now live!
+| | Desktop Edition | Server Edition |
+| --- | --- | --- |
+| Best for | One person's Windows PC | A browser on your trusted network |
+| Download | `Shelfspace-<version>-windows-amd64.exe` | `Shelfspace-SE-v<version>.zip` plus the Linux AMD64 image |
+| Runs on | Windows x64 with a local browser | A Docker host with Compose and persistent storage |
+| Access | Local loopback, no sign-in | One provisioned owner, HTTPS for LAN access |
+| Installation | [Desktop guide](DESKTOP.md) | [Docker quick start](INSTALL.md) and [server configuration](SERVER_EDITION.md) |
 
-Catalogue the games, movies and TV you own or want. Keep multiple editions of a title, browse your virtual shelves, and curate mixed-media lists. Your collection lives on your computer, and manual entry, browsing and local search work offline.
+Both editions use [one version](shelfspace/version.py). Find the matching files under [GitHub Releases](https://github.com/ShaneM9/shelfspace/releases) once published. Server images use `ghcr.io/shanem9/shelfspace:<version>`. The deployment ZIP pins a specific digest. Prereleases have their own tags and do not advance `latest`. The first unified publication and NAS validation are pending. You can build locally from this checkout.
 
-Use 'Desktop Edition' for local, offline collection management, or host 'Server Edition' on your own machine or NAS to access your collection from a browser.
+## First launch and upgrades
 
-## First launch
-
-On a new profile, Shelfspace starts with an empty library, wishlist and lists. Built-in formats and platforms are ready to use. Demo titles are optional. Reopening an existing profile keeps its collection. Desktop and Server use separate default profiles.
-
-For a quick local Server Edition preview, install Python 3.11 or newer, run `python -m venv .venv`, activate the environment, then run `python -m pip install -r requirements-server.txt` and `python server.py`. Open [Shelfspace on this computer](http://127.0.0.1:8766). For network deployment and owner sign-in, follow the Docker instructions below.
-
-## 🎬 Current features
-
-- Add and track your games, movies and tv shows - add your DVDs, Blu-rays, carts, and use the built-in API connections to grab publicly-available data and images
-- Create and curate: Custom lists and a wishlist feature, and add titles to your favourites
-- Stats for Nerds! Analytics dashboards to track your collection visually, see how big it is on-disk, estimate space requirements for digitizing content, and see what data is missing
-- Just for Fun! Interesting insights into your collecting habits, preferences, and see how your scoring and tastes compare to the community as a whole
-- Fully-realised settings and options to tailor the app to you, back-up your collection, and import/export between Desktop and Server editions 
-- Simple, lightweight SQLite database keeps track of everything for you
-- Check for compatible Stable or Beta releases in **Settings → Software Updates**. Desktop Edition links to the Windows executable, and Server Edition supports owner-confirmed installation through the optional Shelfspace Updater.
-- Use [Shelfspace Transfer](TRANSFER.md) to export a `.shelfspace` archive and validate it before replacing a collection on either Desktop or Server Edition. The existing ZIP backup and restore options are also available in Settings. To move to Server Edition just export your library and import it into your new server profile.
-
-## 🍿 Coming soon!
-
-- Jellyfin in Shelfspace: Server Edition for media playback in-app, and to track progress.
-<<<<<<< HEAD
-- Multiple user accounts for Server Edition.
-- Improved visuals within Shelfspace Transfer, allowing you to see that, yes, it is actually doing something! Also some general UI/UX improvements to sort out any wonky bits
-- Improved modal layouts for Desktop collections, better consistency with layout where titles have long names etc.
-- Improved modal layout for Server Edition focusing on streaming content, with collection and title info nicely tucked away, but still readily available.
-- Of course we will continue to improve UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
-=======
-- Multiple user accounts for Server Edition - the whole family can track their collections, or just connect everyone to the same collection and track your watch-stats independently.
-- Improved visuals within Shelfspace Transfer, allowing you to see that, yes, it is actually doing something!
-- Improved modal layouts for Desktop collections; better consistency with layout where titles have long names etc.
-- "Series" splits for TV shows, with enhanced collection tracking and progress recording
-- Improved modal layout for Server Edition focusing on streaming your content, with collection and title info nicely tucked away, but still readily available.
-- Of course we will continue to tweak UI and navigation as we go... modal interactions, search functionality and filters, pagination methods, artwork options, screenshot viewers, better artwork representation on homepage blades
->>>>>>> f7a3fe841b05fdff751ba0bb4653918a0ec23899
-
-We've got big plans for Shelfspace. Heck, the intention is to use it as our daily-driver - our "Netflix-at-home" - just with way better content ;) and no corpo ads to ruin the experience! You'll see all kinds of things popping up in the coming months.
-
-## 🚀 Get started on Windows
-
-Build `Shelfspace.exe` locally on Windows with Python 3.11 or newer available as `python`. Open PowerShell in the Shelfspace folder, where `Shelfspace.spec` is located, and paste this block.
-
-```powershell
-python -m venv .venv
-if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
-& .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-if ($LASTEXITCODE -ne 0) { throw 'Could not install the build dependencies.' }
-& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
-if ($LASTEXITCODE -ne 0) { throw 'Shelfspace build failed.' }
-```
-
-When the build finishes, launch it from the same folder with:
-
-```powershell
-Start-Process -FilePath .\dist\Shelfspace.exe
-```
-
-The executable is a single file you can copy to your desktop. To keep the executable in `dist`, create a Windows shortcut to it. Shelfspace opens in your default browser. Use **Exit Shelfspace** in the footer to stop it.
-
-## 🖥️ Server Edition
-
-Host your collection on a machine you control and open Shelfspace in a browser from your private network. The production edition runs in Docker and stores your profile in a directory on the host, so even when recreating the container your collection and owner account persist.
-
-### Current features
-
-- Track TV seasons, save episode details and artwork offline, and add missing seasons directly to your wishlist.
-- Catalogue games, movies and TV with the same shelves, artwork, lists, wishlist, progress tracking and analytics as Desktop. Manual entry, browsing and local search work offline. Online metadata and artwork lookup use the configured providers.
-- Sign in with the owner account created during Docker setup. The service runs as a non-root user with a read-only container filesystem and a persistent profile mount.
-- Move a Desktop collection to the NAS with **Settings → Backup and restore → Shelfspace Transfer**. Preview and validate the archive on Server Edition before confirming replacement. Configure optional provider credentials separately. [Shelfspace Transfer guide](TRANSFER.md)
-- Check Stable and Beta releases in **Settings → Software Updates**. Update manually with Docker Compose, or provision the optional host updater for owner-confirmed installation with a pre-update profile backup and automatic recovery after a failed upgrade. [Shelfspace Updater guide](STAGE_5C_1.md)
-
-### Current limitations
-
-- Production targets Linux AMD64 with Docker Compose and supports one owner account. The Python source preview is for use on the same machine. Docker deployment has been tested on Linux AMD64. UGOS Pro compatibility on the UGREEN NASync DXP2800 GT still needs on-device validation.
-- Shelfspace currently catalogues and tracks media. In-app playback, streaming and Jellyfin integration are planned for future releases.
-- Production uploads default to a 768 MiB limit. Large Transfer archives also need temporary space for validation and recovery. [Server configuration and limits](SERVER_EDITION.md#configuration)
-
-### Deploy to your NAS via Docker
-
-1. **Prepare the NAS.** Confirm Linux AMD64, a working Docker Compose installation and a local filesystem that supports SQLite locking. Start with an empty test profile. In a new project directory with `compose.yaml` and `.env.example`, run the following as the NAS administrator. If you use another profile directory, set `SHELFSPACE_PROFILE_PATH` to its actual NAS path and give it the same permissions.
-
-   ```bash
-   cp .env.example .env
-   sudo install -d -m 0700 -o 10001 -g 10001 ./data
-   ```
-
-2. **Choose an image and create the owner.** When a Server image is available from GitHub Container Registry, set `SHELFSPACE_IMAGE` in `.env` to `ghcr.io/shanem9/shelfspace@sha256:<published-digest>` using the digest for that release. For a local build, use the full source tree, keep the default `shelfspace-se:local` image and run `docker compose -f compose.yaml -f compose.build.yaml build shelfspace` in place of the pull command. The one-time `init` step prompts for the owner password. [Release and image guide](RELEASING.md)
-
-   ```bash
-   docker compose config --quiet
-   docker compose pull shelfspace
-   docker compose run --rm shelfspace init
-   docker compose up -d shelfspace
-   docker compose ps
-   ```
-
-3. **Connect from your browser.** The example publishes on the NAS's loopback interface at port `8766`. For other devices on your LAN, use an HTTPS reverse proxy, set `SHELFSPACE_PUBLIC_URL` to the exact browser URL and set `SHELFSPACE_TRUSTED_PROXY` to the proxy IP as seen by Shelfspace. Sign in at that URL with the owner password. [Private HTTPS setup](SERVER_EDITION.md#lan-access-and-https)
-4. **Verify a backup before importing your collection.** Stop Shelfspace before backing up the full profile so the collection and owner databases are copied consistently. Save the Compose settings and any provider secrets separately. Keep a copy off the NAS and rehearse restoration into a separate profile. [NAS deployment and recovery runbook](STAGE_5D_RUNBOOK.md)
+- **Desktop** — Verify the release checksum and run the executable. Shelfspace opens your local browser. To upgrade, exit Shelfspace, back up the complete profile and replace the executable. Keep using the same Windows account and data location.
+- **Server** — Extract the ZIP, copy `.env.example` to `.env` and prepare the persistent directory for UID 10001. Follow [installation](INSTALL.md) to pull the image, provision the owner once and start the service. The default address is [localhost](http://localhost:8766). To upgrade, back up the stopped profile and configuration, then [replace the image](SERVER_EDITION.md#updates-and-rollback).
+- **Moving between editions** — Use [Shelfspace Transfer](TRANSFER.md). Each installation keeps its own profile and credentials. A transfer replaces a collection after validation and confirmation. There is no automatic sync.
+- **Existing beta users** — Install the first unified build manually. Older update clients only understand the former edition tags. Further compatible releases appear under **Settings → Software Updates**. Choose Beta for prereleases.
 
 ## 🎮 Add your first title
 
@@ -140,7 +51,7 @@ TVmaze searches television and Wikidata searches games, films and TV without an 
 
 ## 💾 Data and backups
 
-On Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Provider credentials are stored in the operating system credential store.
+In Desktop Edition on Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Desktop provider credentials use the operating system credential store. For Server, see [complete backup and recovery](SERVER_EDITION.md#complete-backup-and-recovery).
 
 Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0009`. Libretro indexes can be downloaded again separately.
 
@@ -154,6 +65,8 @@ This beta's automated tests and Edge smoke tests cover the core collection and p
 - **Ownership:** Support currency-specific decimal places for purchase and wishlist prices.
 
 ## 🛠️ Development and testing
+
+Start from `main` on a short-lived branch. Use Python 3.11 in a virtual environment and point `SHELFSPACE_DATA_DIR` at a new, disposable directory for each edition. Keep real profiles outside the checkout. See [builds, tests and releases](RELEASING.md) and the [Server preview](SERVER_EDITION.md#run-the-loopback-preview).
 
 ```powershell
 .\setup.ps1 -Dev

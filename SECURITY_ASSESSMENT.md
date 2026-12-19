@@ -1,5 +1,11 @@
 # Server Edition container security assessment
 
+## Stage 5D rescan · 19 December 2026
+
+Trivy 0.72.0 on Linux AMD64 reported 53 high package findings across 16 CVEs on the starting image. Updating the Debian snapshot to `20261219T120000Z` resolved CVE-2026-150246 in `login.defs` and `passwd`. The candidate has 51 high package findings across 15 CVEs, 50 marked affected and one fix deferred. No critical findings, listed high fixes or new high/critical package findings remained. This comparison covers the scanner database at test time. Rebuild and scan on every release. Review unresolved vendor advisories before deployment.
+
+## Historical assessment
+
 Reviewed 15 December 2026. The Trivy 0.72.0 Linux AMD64 scan reproduced **47 high-severity package findings across 11 distinct CVEs**, with zero critical findings and zero high-severity fixes available for the installed packages. This includes 46 findings marked affected and one marked fix deferred. Each affected binary package is counted separately when Debian maps a single source-package CVE to several packages. Debian Trixie status was checked against the linked vendor advisories. The assessment applies to the pinned image and its documented single-owner private LAN deployment.
 
 ## Installed package inventory

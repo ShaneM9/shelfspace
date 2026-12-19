@@ -1,5 +1,6 @@
 services:
   shelfspace:
+    image: shelfspace-se:local
     build:
       context: .
       dockerfile: Dockerfile

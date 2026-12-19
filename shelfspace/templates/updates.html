@@ -52,6 +52,9 @@
         <p class="muted">Published <time datetime="{{ state.release.published }}">{{ state.release.published[:10] }}</time> UTC</p>
       </div>
     </div>
+    {% if state.edition == 'server' %}
+    <p class="settings-identifier">{{ ui.settings_identifier(state.release.image) }}</p>
+    {% endif %}
     <details class="settings-disclosure">
       <summary>Release notes</summary>
       {% if state.release.notes %}<p class="update-notes">{{ state.release.notes }}</p>{% endif %}

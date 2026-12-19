@@ -9,7 +9,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from .version import SEMVER
+from .version import SEMVER, desktop_asset, server_asset
 
 REPO = "ShaneM9/shelfspace"
 REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}")
@@ -29,6 +29,10 @@ ACCEPT_MANIFEST = ", ".join((
 
 
 class UpdateError(RuntimeError):
+    pass
+
+
+class ReleaseNotFound(UpdateError):
     pass
 
 
@@ -93,6 +97,8 @@ def fetch(url, limit, *, headers=None):
     except HTTPError as error:
         if error.code == 429 or error.headers.get("X-RateLimit-Remaining") == "0":
             raise UpdateError("The update source is rate-limited. Try again later.") from None
+        if error.code == 404 and "/releases/tags/" in url:
+            raise ReleaseNotFound("This release tag does not exist.") from None
         raise UpdateError("The update source or registry could not provide this release.") from None
     except (URLError, TimeoutError, OSError):
         raise UpdateError("Could not reach the update source. Check the connection and try again.") from None
@@ -117,6 +123,7 @@ class Release:
     notes: str
     source: Source = Source()
     provenance: bytes = b""
+    product_tag: bool = False
 
     @property
     def image(self):
@@ -124,7 +131,7 @@ class Release:
 
     @property
     def tag(self):
-        return f"server-v{self.version}"
+        return f"v{self.version}" if self.product_tag else f"server-v{self.version}"
 
     @property
     def notes_url(self):
@@ -138,12 +145,12 @@ def parse_release(meta, record, source=Source()):
     version = meta["version"]
     stable = version_key(version)[3]
     channel = "stable" if stable else "beta"
-    tag = f"server-v{version}"
+    tag = record["tag_name"]
     if (type(meta.get("format")) is not int or meta["format"] != 1
             or meta["edition"] != "server" or meta["platform"] != "linux/amd64"
             or meta["repository"] != source.image or meta["channel"] != channel
             or type(meta["updater_protocol"]) is not int or meta["updater_protocol"] != UPDATER_PROTOCOL
-            or record["tag_name"] != tag or record["draft"] is not False or record["prerelease"] is not (not stable)
+            or tag not in (f"v{version}", f"server-v{version}") or record["draft"] is not False or record["prerelease"] is not (not stable)
             or meta["notes_url"] != source.tag_url(tag)
             or not DIGEST.fullmatch(meta["digest"]) or not REVISION.fullmatch(meta["revision"])
             or not SCHEMA.fullmatch(meta["min_profile_schema"]) or not SCHEMA.fullmatch(meta["max_profile_schema"])
@@ -151,7 +158,7 @@ def parse_release(meta, record, source=Source()):
         raise ValueError("The release metadata does not match the supported Server distribution.")
     published, notes = release_details(record)
     return Release(version, channel, meta["digest"], meta["revision"],
-                   meta["min_profile_schema"], meta["max_profile_schema"], published, notes, source)
+                   meta["min_profile_schema"], meta["max_profile_schema"], published, notes, source, product_tag=tag.startswith("v"))
 
 
 def release_details(record):
@@ -199,6 +206,8 @@ class Catalogue:
     def read_release(self, record, *, include_provenance=False):
         metadata = self.read_asset(record, ASSET, 8192)
         release = parse_release(json_body(metadata), record, self.source)
+        if release.product_tag:
+            self.asset(record, server_asset(release.version), 32 * 1024 * 1024)
         bundle = self.read_asset(record, SERVER_PROVENANCE, 128 * 1024)
         content = json_body(bundle)
         if (not isinstance(content, dict) or not isinstance(content.get("dsseEnvelope"), dict)
@@ -209,17 +218,25 @@ class Catalogue:
     def exact(self, version):
         try:
             version_key(version)
-            record = json_body(self.get(f"{self.source.api}/releases/tags/server-v{version}", 256 * 1024))
-            if record["tag_name"] != f"server-v{version}":
+            tag = f"v{version}"
+            try:
+                raw = self.get(f"{self.source.api}/releases/tags/{tag}", 256 * 1024)
+            except ReleaseNotFound:
+                tag = f"server-v{version}"
+                raw = self.get(f"{self.source.api}/releases/tags/{tag}", 256 * 1024)
+            record = json_body(raw)
+            if record["tag_name"] != tag:
                 raise ValueError("The release tag did not match the request.")
             return self.read_release(record, include_provenance=True)
         except (KeyError, ValueError, TypeError, AttributeError):
             raise UpdateError("The requested Server release has invalid or incompatible metadata.") from None
 
     def desktop_release(self, record, version):
-        tag = f"desktop-v{version}"
+        tag = record["tag_name"]
+        if tag not in (f"v{version}", f"desktop-v{version}") or record["draft"] is not False:
+            raise ValueError("Invalid Desktop release tag.")
         stable = version_key(version)[3]
-        name = f"Shelfspace-{version}-windows-amd64.exe"
+        name = desktop_asset(version)
         self.asset(record, name, 512 * 1024 * 1024)
         self.asset(record, DESKTOP_PROVENANCE, 128 * 1024)
         if record["prerelease"] is not (not stable):
@@ -241,9 +258,9 @@ class Catalogue:
             if not isinstance(record, dict) or record.get("draft") is not False:
                 continue
             tag = record.get("tag_name")
-            if not isinstance(tag, str) or not tag.startswith(prefix):
+            if not isinstance(tag, str) or not tag.startswith(("v", prefix)):
                 continue
-            version = tag.removeprefix(prefix)
+            version = tag[1:] if tag.startswith("v") else tag.removeprefix(prefix)
             try:
                 key = version_key(version)
             except ValueError:

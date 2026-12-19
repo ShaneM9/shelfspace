@@ -10,7 +10,7 @@ from shelfspace import create_app
 from shelfspace.backups import migrate_file
 from shelfspace.models import Artwork, Item, Platform, Title, db
 from shelfspace.routes import blade_covers
-from test_shelfspace import add, app, client, identifier, submit
+from tests.test_shelfspace import add, app, client, identifier, submit
 
 
 def card_ids(response):

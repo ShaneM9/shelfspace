@@ -1,15 +1,15 @@
-name: Publish versioned Server Edition
+name: Publish Shelfspace Desktop and Server
 
 on:
   push:
     tags:
-      - 'server-v*'
+      - 'v*'
 
 permissions:
   contents: read
 
 concurrency:
-  group: server-release-${{ github.ref }}
+  group: shelfspace-product-publication
   cancel-in-progress: false
 
 jobs:
@@ -29,9 +29,21 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          version=$(python3 shelfspace/version.py server --tag "$RELEASE_TAG")
+          version=$(python3 shelfspace/version.py product --tag "$RELEASE_TAG")
           git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          python3 release.py --tag "$RELEASE_TAG" --repository "$GITHUB_REPOSITORY" --out "$RUNNER_TEMP/bundle"
+          if [[ "$version" != *-* ]]; then
+            newest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            test "$newest" = "$RELEASE_TAG"
+          fi
           printf 'version=%s\nrevision=%s\n' "$version" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  desktop:
+    needs: verify-tag
+    uses: ./.github/workflows/desktop-publish.yml
+    with:
+      revision: ${{ needs.verify-tag.outputs.revision }}
+      version: ${{ needs.verify-tag.outputs.version }}
 
   validate:
     needs: verify-tag
@@ -43,7 +55,7 @@ jobs:
       contents: read
 
   publish:
-    needs: [verify-tag, validate]
+    needs: [verify-tag, desktop, validate]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -51,6 +63,31 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify-tag.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-windows-amd64-desktop
+          path: ${{ runner.temp }}/assets
+      - name: Check Windows artifact and attest its provenance
+        shell: bash
+        env:
+          VERSION: ${{ needs.verify-tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/assets"
+          test -s "Shelfspace-$VERSION-windows-amd64.exe"
+          sha256sum --check SHA256SUMS.txt
+      - id: desktop-proof
+        uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/assets/*.exe
+      - name: Save the Desktop proof before attesting the image
+        env:
+          DESKTOP_PROOF: ${{ steps.desktop-proof.outputs.bundle-path }}
+        run: cp "$DESKTOP_PROOF" "$RUNNER_TEMP/assets/shelfspace-desktop-provenance.sigstore.json"
       - uses: actions/download-artifact@v4
         with:
           name: validated-linux-amd64-image
@@ -70,10 +107,14 @@ jobs:
           image="ghcr.io/${GITHUB_REPOSITORY,,}:${RELEASE_VERSION}"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
-          if docker manifest inspect "$image" >/dev/null 2>&1; then
+          if docker manifest inspect "$image" >/dev/null 2>"$RUNNER_TEMP/registry-error"; then
             printf 'Release tag already exists: %s\n' "$image" >&2
             exit 1
           fi
+          grep -Eiq 'manifest unknown|name unknown|no such manifest' "$RUNNER_TEMP/registry-error" || {
+            echo "Unable to confirm the GHCR tag is free. Check access and registry availability." >&2
+            exit 1
+          }
           docker load --input "$RUNNER_TEMP/shelfspace-image.tar"
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' shelfspace-se:validated)" = "$RELEASE_REVISION"
           test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' shelfspace-se:validated)" = "$RELEASE_VERSION"
@@ -92,7 +133,7 @@ jobs:
         with:
           subject-name: ${{ steps.image.outputs.repository }}
           subject-digest: ${{ steps.image.outputs.digest }}
-      - name: Publish Server release metadata
+      - name: Assemble and publish one release
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -100,34 +141,35 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
           RELEASE_REVISION: ${{ needs.verify-tag.outputs.revision }}
           RELEASE_VERSION: ${{ needs.verify-tag.outputs.version }}
-          IMAGE_REPOSITORY: ${{ steps.image.outputs.repository }}
           IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
-          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
           PROFILE_SCHEMA: ${{ needs.validate.outputs.profile-schema }}
+          SERVER_PROOF: ${{ steps.provenance.outputs.bundle-path }}
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_REVISION"
-          cd "$RUNNER_TEMP"
-          python3 - <<'PY'
-          import json
-          import os
-          import re
-          from pathlib import Path
-
-          env = os.environ
-          assert re.fullmatch(r"[0-9]{4}", env["PROFILE_SCHEMA"]) and env["PROFILE_SCHEMA"] >= "0004"
-          Path("shelfspace-server-update.json").write_text(json.dumps({
-              "format": 1, "edition": "server", "platform": "linux/amd64", "updater_protocol": 1,
-              "version": env["RELEASE_VERSION"],
-              "channel": "beta" if "-" in env["RELEASE_VERSION"] else "stable",
-              "repository": env["IMAGE_REPOSITORY"], "digest": env["IMAGE_DIGEST"],
-              "revision": env["RELEASE_REVISION"],
-              "notes_url": f"https://github.com/{env['GH_REPO']}/releases/tag/{env['RELEASE_TAG']}",
-              "min_profile_schema": "0004", "max_profile_schema": env["PROFILE_SCHEMA"],
-          }, indent=2) + "\n", encoding="utf-8")
-          PY
-          args=()
-          if [[ "$RELEASE_VERSION" == *-* ]]; then args+=(--prerelease); fi
-          cp "$PROVENANCE_BUNDLE" shelfspace-server-provenance.sigstore.json
-          gh release create "$RELEASE_TAG" shelfspace-server-update.json shelfspace-server-provenance.sigstore.json --verify-tag \
-            --title "Shelfspace Server $RELEASE_VERSION" --generate-notes --latest=false "${args[@]}"
+          assets="$RUNNER_TEMP/assets"
+          cp "$SERVER_PROOF" "$assets/shelfspace-server-provenance.sigstore.json"
+          python3 release.py --tag "$RELEASE_TAG" --repository "$GH_REPO" --out "$assets" \
+            --published "$RELEASE_REVISION" "$IMAGE_DIGEST" "$PROFILE_SCHEMA"
+          cd "$assets"
+          sha256sum --check SHA256SUMS.txt
+          args=(--latest=true)
+          if [[ "$RELEASE_VERSION" == *-* ]]; then args=(--prerelease --latest=false); fi
+          gh release create "$RELEASE_TAG" "Shelfspace-$RELEASE_VERSION-windows-amd64.exe" \
+            "Shelfspace-SE-v$RELEASE_VERSION.zip" shelfspace-server-update.json release.json \
+            shelfspace-{server,desktop}-provenance.sigstore.json SHA256SUMS.txt \
+            --verify-tag --title "Shelfspace $RELEASE_VERSION" --generate-notes "${args[@]}"
+      - name: Promote the stable image by digest
+        if: ${{ !contains(needs.verify-tag.outputs.version, '-') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ steps.image.outputs.repository }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$RELEASE_TAG"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          docker buildx imagetools create --prefer-index=false --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+          test "$(docker buildx imagetools inspect "$IMAGE:latest" --format '{{.Manifest.Digest}}')" = "$DIGEST"

@@ -8,8 +8,10 @@ Stable is the default and accepts stable releases. Beta also accepts tagged prer
 
 | Edition | Tag | Required assets |
 | --- | --- | --- |
-| Desktop | desktop-v followed by the Desktop version | Shelfspace-&lt;version&gt;-windows-amd64.exe, SHA256SUMS.txt, shelfspace-desktop-provenance.sigstore.json |
-| Server | server-v followed by the Server version | shelfspace-server-update.json and shelfspace-server-provenance.sigstore.json |
+| Desktop | `v<product-version>` | Shelfspace-&lt;version&gt;-windows-amd64.exe, SHA256SUMS.txt, shelfspace-desktop-provenance.sigstore.json |
+| Server | `v<product-version>` | `Shelfspace-SE-v<version>.zip`, shelfspace-server-update.json and shelfspace-server-provenance.sigstore.json |
+
+A single [product release](RELEASING.md) serves both clients. Discovery still accepts historic `desktop-v` and `server-v` tags for the appropriate edition. Older installations require a manual first upgrade, including a separately managed host updater and its matching source modules. Keep the original trust root and repository identity checks. The publishing workflow remains `server-publish.yml` because its path is verified by the host.
 
 The Server JSON schema uses numeric format and updater_protocol fields, both set to 1. The edition is server, platform is linux/amd64, and channel follows the SemVer suffix. It includes version, repository (untagged GHCR name), digest (sha256 plus 64 lowercase hexadecimal characters), revision (40-character Git commit), notes_url (the matching GitHub release), and four-digit min_profile_schema and max_profile_schema bounds. These bounds describe the installed profile revisions accepted by that release. The publish workflow sets the upper bound from the tested build and uses 0004 as the migration floor. Review the bounds whenever migration support changes.
 
@@ -82,11 +84,11 @@ If Settings reports **Automatic recovery needs host administrator attention**, i
 
 To disable the updater, disable automatic downloads in Settings and wait for the active operation to finish or complete offline recovery. Copy the currently healthy digest from the managed service into the protected .env. Stop the host supervisor, remove the socket override from the service's Compose invocation and recreate the same service by digest. Preserve the journal and verified backups until a manual restore has been rehearsed.
 
-## Validation and Stage 5D
+## Validation and Stage 5E
 
-Changes are in the shared update catalogue, update routes, socket client, Settings templates and frontend, OwnerStore confirmation and production scheduling, the optional host daemon and Compose example, both publishing workflows and automated tests. Existing production container validation and Trivy scanning remain in the release workflow. Review the inherited operating-system findings in the [Stage 5C security assessment](SECURITY_ASSESSMENT.md).
+Changes are in the shared update catalogue, update routes, socket client, Settings templates and frontend, OwnerStore confirmation and production scheduling, the optional host daemon and Compose example, the product publisher and reusable validators and automated tests. Existing production container validation and Trivy scanning remain in the release workflow. Review the inherited operating-system findings in the [Stage 5C security assessment](SECURITY_ASSESSMENT.md).
 
-The integration test uses disposable local images, an older profile schema and a deliberately unhealthy image. It exercises the real Linux Docker replacement and automatic rollback path with fixture discovery and a local image adapter. The attestation policy is tested separately. Live signed GitHub/GHCR releases, production publishing permissions, actual UGOS facilities, NAS filesystem semantics and NAS power-loss recovery require verification before enabling the updater on the target hardware. There is no dependency on any particular UGOS directory, address or service supervisor. Keep manual Compose deployment available during Stage 5D.
+The integration test uses disposable local images, an older profile schema and a deliberately unhealthy image. It exercises the real Linux Docker replacement and automatic rollback path with fixture discovery and a local image adapter. The attestation policy is tested separately. Live signed GitHub/GHCR releases, production publishing permissions, actual UGOS facilities, NAS filesystem semantics and NAS power-loss recovery require verification before enabling the updater on the target hardware. There is no dependency on any particular UGOS directory, address or service supervisor. Keep manual Compose deployment available during Stage 5E.
 
 
 

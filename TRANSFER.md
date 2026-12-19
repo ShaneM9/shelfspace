@@ -13,7 +13,7 @@ Export and preview are private to the current browser session and remain availab
 
 Once the NAS has a compatible Server Edition deployment, save a Desktop export and open Transfer in the new Server Edition, using its configured persistent profile. Upload the archive from your browser and review the preview before confirming. Check lists, progress, artwork and analytics before retiring the original Desktop profile. You do not need to retrieve stored artwork or metadata again for the move. Normal provider retention still applies after import.
 
-Use the authenticated [Server Edition Docker runtime](SERVER_EDITION.md) for LAN access. The source preview remains loopback-only. UGREEN volume paths and deployment are Stage 5D work.
+Use the authenticated [Server Edition Docker runtime](SERVER_EDITION.md) for LAN access. The source preview remains loopback-only. UGREEN volume paths and deployment are Stage 5E work.
 
 ## Transfer archives and backups
 
@@ -21,7 +21,7 @@ Use the authenticated [Server Edition Docker runtime](SERVER_EDITION.md) for LAN
 - A **legacy ZIP backup** remains available under Backup and restore. Use it to restore an existing ZIP or a pre-Transfer recovery backup. The ZIP keeps the existing backup semantics.
 - A **full deployment backup** will also need the persistent profile and separately managed deployment configuration, secrets and any media storage. Transfer excludes passwords, provider credentials, local mount settings, logs and rebuildable caches.
 
-Transfer format 1 accepts database revisions 0004 through 0009. Compatible older databases are upgraded before replacement. For a newer or unsupported revision, use a compatible Shelfspace release to inspect the collection. See [Stage 5B](STAGE_5B.md) for format and resource limits.
+Transfer format 1 accepts database revisions 0004 through 0009. Compatible older databases are upgraded before replacement. For a newer or unsupported revision, use a compatible Shelfspace release to inspect the collection. See [Stage 5B](https://github.com/ShaneM9/shelfspace/blob/main/STAGE_5B.md) for format and resource limits.
 
 ## Interrupted import
 

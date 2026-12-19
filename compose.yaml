@@ -1,6 +1,6 @@
 services:
   shelfspace:
-    image: ${SHELFSPACE_IMAGE:-shelfspace-se:local}
+    image: ${SHELFSPACE_IMAGE:-ghcr.io/shanem9/shelfspace:latest}
     platform: linux/amd64
     init: true
     restart: unless-stopped

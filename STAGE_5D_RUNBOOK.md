@@ -1,4 +1,6 @@
-﻿# Stage 5D deployment runbook
+﻿# Stage 5E deployment runbook
+
+Pending separate approval. The historical filename is retained for existing links. Use the verified [deployment bundle](INSTALL.md) and its published digest.
 
 Use this checklist for the UGREEN NASync DXP2800 GT running UGOS Pro. Confirm the actual storage paths, private DNS name, proxy peer and Docker permissions on the NAS before substituting any values. Keep the first deployment on a disposable profile.
 

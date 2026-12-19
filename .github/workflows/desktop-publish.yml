@@ -1,46 +1,25 @@
-name: Publish versioned Desktop Edition
-
+name: Validate Desktop release
 on:
-  push:
-    tags:
-      - 'desktop-v*'
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      revision:
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: desktop-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  verify-tag:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.release.outputs.version }}
-      revision: ${{ steps.release.outputs.revision }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: release
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          version=$(python3 shelfspace/version.py desktop --tag "$RELEASE_TAG")
-          git merge-base --is-ancestor HEAD refs/remotes/origin/main
-          printf 'version=%s\nrevision=%s\n' "$version" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: verify-tag
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.verify-tag.outputs.revision }}
+          ref: ${{ inputs.revision }}
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
@@ -56,13 +35,14 @@ jobs:
       - name: Package the tested executable and checksum
         shell: pwsh
         env:
-          EDITION_VERSION: ${{ needs.verify-tag.outputs.version }}
+          EDITION_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           $name = "Shelfspace-${env:EDITION_VERSION}-windows-amd64.exe"
           $assets = Join-Path $env:RUNNER_TEMP 'desktop-release'
           New-Item -ItemType Directory -Path $assets | Out-Null
           $target = Join-Path $assets $name
+          if ((Get-Item 'dist/Shelfspace.exe').VersionInfo.ProductVersion -ne $env:EDITION_VERSION) { throw 'Executable version mismatch' }
           Copy-Item -LiteralPath 'dist/Shelfspace.exe' -Destination $target
           $sha = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()
           [IO.File]::WriteAllText((Join-Path $assets 'SHA256SUMS.txt'), "$sha  $name`n", [Text.Encoding]::ASCII)
@@ -72,44 +52,3 @@ jobs:
           path: ${{ runner.temp }}/desktop-release
           if-no-files-found: error
           retention-days: 1
-
-  publish:
-    needs: [verify-tag, build]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      attestations: write
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: validated-windows-amd64-desktop
-          path: ${{ runner.temp }}/desktop-release
-      - name: Attest the tested Windows executable
-        id: provenance
-        uses: actions/attest@v4
-        with:
-          subject-path: ${{ runner.temp }}/desktop-release/*.exe
-      - name: Publish the tested Windows release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          EDITION_VERSION: ${{ needs.verify-tag.outputs.version }}
-          RELEASE_REVISION: ${{ needs.verify-tag.outputs.revision }}
-          PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: |
-          set -euo pipefail
-          test "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" = "$RELEASE_REVISION"
-          cd "$RUNNER_TEMP/desktop-release"
-          exe="Shelfspace-$EDITION_VERSION-windows-amd64.exe"
-          test -s "$exe"
-          sha256sum --check SHA256SUMS.txt
-          args=()
-          if [[ "$EDITION_VERSION" == *-* ]]; then
-            args+=(--prerelease --latest=false)
-          fi
-          cp "$PROVENANCE_BUNDLE" shelfspace-desktop-provenance.sigstore.json
-          gh release create "$RELEASE_TAG" "$exe" SHA256SUMS.txt shelfspace-desktop-provenance.sigstore.json --verify-tag \
-            --title "Shelfspace Desktop $EDITION_VERSION" --generate-notes "${args[@]}"

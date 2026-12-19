@@ -150,19 +150,20 @@ def test_restart_and_malicious_or_duplicate_requests(deployment, monkeypatch):
     assert not restarted.marker.exists() and not deployment.calls
 
 
-def test_attestation_policy_fails_before_pull(tmp_path):
+@pytest.mark.parametrize("product_tag,expected_tag", [(False, "server-v1.1.0"), (True, "v1.1.0")])
+def test_attestation_policy_fails_before_pull(tmp_path, product_tag, expected_tag):
     deployment = host.Deployment.__new__(host.Deployment)
     deployment.state = tmp_path
     deployment.source = Source("Maintainer/Custom")
     deployment.repository_id = 17
     deployment.trusted_root = Path("/trusted/root.jsonl")
     release = Release("1.1.0", "stable", "sha256:" + "a" * 64, "b" * 40,
-                      "0004", "0006", "", "", deployment.source, b"{}")
+                      "0004", "0006", "", "", deployment.source, b"{}", product_tag=product_tag)
 
     def verify(args, **kwargs):
         assert args[0:3] == ["gh", "attestation", "verify"]
         assert "Maintainer/Custom/.github/workflows/server-publish.yml" in args
-        assert "refs/tags/server-v1.1.0" in args and release.revision in args
+        assert f"refs/tags/{expected_tag}" in args and release.revision in args
         return "18\n"
 
     deployment.command = verify

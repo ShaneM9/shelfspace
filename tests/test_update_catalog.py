@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from shelfspace.update_catalog import (ASSET, DESKTOP_PROVENANCE, SERVER_PROVENANCE, Catalogue, Source,
+from shelfspace.update_catalog import (ASSET, DESKTOP_PROVENANCE, SERVER_PROVENANCE, Catalogue, ReleaseNotFound, Source,
                                        UpdateError, version_key)
 from shelfspace.update_routes import UpdateManager
 
@@ -32,7 +32,10 @@ class Releases:
             return encoded(self.records)
         if url.startswith(self.source.api + "/releases/tags/"):
             tag = url.rsplit("/", 1)[-1]
-            return encoded(next(record for record in self.records if record["tag_name"] == tag))
+            for record in self.records:
+                if record["tag_name"] == tag:
+                    return encoded(record)
+            raise ReleaseNotFound("No matching tag")
         if url.startswith("https://ghcr.io/token?"):
             return encoded({"token": "test-anonymous"})
         if url.startswith("https://ghcr.io/"):

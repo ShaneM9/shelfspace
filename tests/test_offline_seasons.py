@@ -10,7 +10,7 @@ from shelfspace.images import cleanup
 from shelfspace.models import Artwork, External, Item, Season, SeasonArtwork, Setting, db, now
 from shelfspace.providers import ProviderError, ProviderThrottled
 from shelfspace.retention import expire
-from test_shelfspace import add, app, client, identifier, image, submit
+from tests.test_shelfspace import add, app, client, identifier, image, submit
 
 STORAGE = "/settings/season-artwork"
 POSTER = "https://image.tmdb.org/t/p/w342/cover.jpg"

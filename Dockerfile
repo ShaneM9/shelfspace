@@ -14,7 +14,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
 WORKDIR /app
 
 # Freeze the security patch set independently from the base-image build date.
-ARG DEBIAN_SNAPSHOT=20261215T120000Z
+ARG DEBIAN_SNAPSHOT=20261219T120000Z
 RUN sed -i \
     -e "s|http://deb.debian.org/debian-security|https://snapshot.debian.org/archive/debian-security/${DEBIAN_SNAPSHOT}/|" \
     -e "s|http://deb.debian.org/debian|https://snapshot.debian.org/archive/debian/${DEBIAN_SNAPSHOT}/|" \
@@ -33,6 +33,7 @@ RUN python -m pip install --no-cache-dir --only-binary=:all: \
 COPY server.py LICENSE THIRD_PARTY.md ./
 COPY shelfspace/ shelfspace/
 COPY migrations/ migrations/
+RUN test "$RELEASE_VERSION" = development || test "$RELEASE_VERSION" = "$(python shelfspace/version.py product)"
 
 USER 10001:10001
 EXPOSE 8766
