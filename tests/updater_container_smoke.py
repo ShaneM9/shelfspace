@@ -63,7 +63,15 @@ def fixture_image(root, base, image, version, *, old=False, migration_failure=Fa
     commands = [f"FROM {base}", f'LABEL org.opencontainers.image.version="{version}"',
                 "COPY version.py /app/shelfspace/version.py"]
     if old:
-        commands.extend(["USER 0", "RUN rm /app/migrations/versions/0011_jellyfin.py", "USER 10001:10001"])
+        # The simulated 0010 release predates Jellyfin refresh recovery. Keep
+        # the in-memory gate, but only 0011+ images may read jellyfin_config.
+        factory = (ROOT / "shelfspace/__init__.py").read_text(encoding="utf-8")
+        startup = "jellyfin.initialise(app)"
+        assert factory.count(startup) == 1, "Review the 0010 fixture after factory changes"
+        (root / "factory_0010.py").write_text(
+            factory.replace(startup, 'app.extensions["jellyfin"] = jellyfin.Refresh()'), encoding="utf-8")
+        commands.extend(["COPY factory_0010.py /app/shelfspace/__init__.py",
+                         "USER 0", "RUN rm /app/migrations/versions/0011_jellyfin.py", "USER 10001:10001"])
     if migration_failure:
         (root / "0012_smoke_failure.py").write_text("""revision = '0012'
 down_revision = '0011'
@@ -129,6 +137,11 @@ raise SystemExit(main(["init", "--password-file", str(password)]))
         )
         assert result.returncode == 0, result.stderr
         assert check_profile(profile) == "0010"
+        collection = profile / "shelfspace.sqlite3"
+        with closing(sqlite3.connect(collection)) as db, db:
+            assert not db.execute("SELECT 1 FROM sqlite_schema WHERE name GLOB 'jellyfin_*'").fetchone()
+            db.execute("INSERT INTO media_titles(id,media_type,title) VALUES (1,'movie','Original film')")
+            db.execute("INSERT INTO collection_items(id,title_id,ownership_status,progress) VALUES (2,1,'owned','Watched')")
         artwork = profile / "artworks" / "test.png"
         artwork.parent.mkdir(exist_ok=True)
         artwork.write_bytes(b"original artwork")
@@ -146,6 +159,16 @@ raise SystemExit(main(["init", "--password-file", str(password)]))
                 time.sleep(.2)
             assert updater.status()["phase"] == phase, updater.status()
             assert check_profile(profile) == "0011"
+            if phase == "recovered":
+                assert updater.state["restored"]
+            with closing(sqlite3.connect(collection.as_uri() + "?mode=ro", uri=True)) as db:
+                assert db.execute("PRAGMA foreign_key_check").fetchone() is None
+                assert db.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name GLOB 'jellyfin_*' "
+                                  "ORDER BY name").fetchall() == [
+                    ("jellyfin_config",), ("jellyfin_matches",), ("jellyfin_media",)]
+                assert db.execute("SELECT t.title, i.ownership_status, i.progress FROM collection_items i "
+                                  "JOIN media_titles t ON i.title_id=t.id WHERE i.id=2 AND t.id=1").fetchone() == (
+                    "Original film", "owned", "Watched")
             assert artwork.read_bytes() == b"original artwork"
             with closing(sqlite3.connect(profile / "security.sqlite3")) as db:
                 assert db.execute("SELECT 1 FROM owner_sessions WHERE digest='test-session'").fetchone()
