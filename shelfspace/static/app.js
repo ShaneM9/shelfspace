@@ -182,6 +182,9 @@ function initialize(scope) {
     if (media.form.elements.wish_season) media.form.elements.wish_season.disabled = seasonHint.hidden;
     group.hidden = media.value !== "game";
     group.querySelector("select").disabled = group.hidden;
+    for (const panel of media.form.querySelectorAll("[data-collection-fields]")) {
+      panel.hidden = panel.disabled = !panel.dataset.collectionFields.split(" ").includes(media.value);
+    }
   }
   const search = scope.querySelector("[data-global-search]");
   if (search?.value) localSearch(search);
@@ -389,7 +392,7 @@ async function openProvider(trigger) {
   providerTrigger = trigger;
   providerSource = trigger.closest("[data-add-form]");
   providerForm.dataset.kind = providerSource?.elements.kind.value || trigger.dataset.kind;
-  providerForm.dataset.platform = providerSource?.elements.platform_id.selectedOptions[0]?.value
+  providerForm.dataset.platform = providerForm.dataset.kind === "game" && providerSource?.elements.platform_id.selectedOptions[0]?.value
     ? providerSource.elements.platform_id.selectedOptions[0].textContent : trigger.dataset.platform || "";
   providerForm.elements.strict_platform.checked = false;
   document.querySelector("#provider-platform-filter").hidden = !providerForm.dataset.platform;
@@ -407,6 +410,10 @@ async function openProvider(trigger) {
     const response = await fetch("/api/metadata/providers/" + encodeURIComponent(providerForm.dataset.kind));
     const data = await response.json();
     if (!providerDialog.open || providerTrigger !== trigger) return;
+    if (data.providers?.length === 0) {
+      providerStatus.textContent = "No providers enabled. Enable one in Settings or close this window to enter details manually.";
+      return;
+    }
     for (const entry of data.providers || []) picker.add(new Option(entry.name, entry.id));
   } catch {
     // Preferred and all-provider searches are still available.
@@ -480,8 +487,13 @@ providerChoose.addEventListener("click", () => {
     if (chosen.release_year) providerSource.elements.release_year.value = chosen.release_year;
     if (chosen.region && !providerSource.elements.region.value) providerSource.elements.region.value = chosen.region;
     providerSource.querySelector("[data-artwork-toggle]").hidden = false;
+    providerSource.querySelector("[data-clear-selection]").hidden = false;
+    const manual = providerSource.querySelector("[data-manual-details]");
+    if (manual) manual.disabled = manual.hidden = true;
+    const classification = ["sports", "music"].includes(providerForm.dataset.kind)
+      ? (chosen.type === "tv" ? " (TV)" : " (movie)") : "";
     providerSource.querySelector("[data-selected-result]").textContent =
-      "Selected " + chosen.title + " from " + chosen.provider.toUpperCase() + ".";
+      "Selected " + chosen.title + " from " + chosen.provider.toUpperCase() + classification + ".";
     providerSource.querySelector("[data-add-submit]").textContent = "Save with metadata";
     providerSource.dataset.changed = "";
   } else {
@@ -492,6 +504,13 @@ providerChoose.addEventListener("click", () => {
 });
 
 document.addEventListener("click", event => {
+  const manual = event.target.closest("[data-clear-selection]");
+  if (manual) {
+    const title = manual.form.elements.title;
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    title.focus();
+    return;
+  }
   const shelfLetter = event.target.closest("[data-shelf-letter]");
   if (shelfLetter && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
@@ -570,6 +589,10 @@ document.addEventListener("input", event => {
   if (input.matches("[data-media-type]")) initialize(input.closest(".modal-body"));
   if (form?.matches("[data-add-form]") && ["title", "kind", "release_year"].includes(input.name)) {
     form.elements.selection.value = "";
+    form.elements.local_title.value = "";
+    form.querySelector("[data-clear-selection]").hidden = true;
+    const manual = form.querySelector("[data-manual-details]");
+    if (manual) manual.disabled = manual.hidden = false;
     form.querySelector("[data-artwork-toggle]").hidden = true;
     form.querySelector("[data-selected-result]").textContent = "";
     form.querySelector("[data-add-submit]").textContent = "Save manually";

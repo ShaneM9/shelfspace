@@ -59,10 +59,12 @@ def test_discovery_scope_and_playback(app, client, submit):
     assert 'class="watch-tile"' not in client.get("/collection/owned/tv").text
     for feature in ("music", "sports"):
         page = client.get("/" + feature)
-        assert "still in development" in page.text and 'href="/home"' in page.text
+        assert "Manage " in page.text and 'href="/home"' in page.text
 
 
 @pytest.mark.parametrize(("kind", "options"), [
+    ("sports", ["Unwatched", "Watching", "Watched"]),
+    ("music", ["Not listened", "Listening", "Listened"]),
     ("game", ["Unplayed", "In Progress", "Completed"]),
     ("movie", ["Unwatched", "In Progress", "Watched"]),
     ("tv", ["Unwatched", "In Progress", "Watched"]),
@@ -78,7 +80,9 @@ def test_preview_and_details(client, submit, kind, options):
         assert f'class="meter" value="{value}"' in preview and "More info…" in preview
         assert "Delete item" not in preview and "Manual progress" not in preview
     full = client.get(link).text
-    assert "Delete item" in full and "data-play=" in full and "Manage lists" in full
+    assert "Delete item" in full and "Manage lists" in full
+    for view in (preview, full):
+        assert ("data-play=" in view) == (kind in {"movie", "tv"})
 
 
 def test_tv_seasons_per_copy_and_legacy_selections(app, client, submit):

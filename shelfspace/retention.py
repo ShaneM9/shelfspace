@@ -40,7 +40,9 @@ def expire():
         for row in rows:
             value = overrides.get(row.field)
             if row.field == "title" and not value:
-                value = title.local_label or ("Untitled movie" if title.media_type == "movie" else "Untitled TV series")
+                value = title.local_label or {
+                    "movie": "Untitled movie", "tv": "Untitled TV series",
+                }.get(title.media_type, f"Untitled {title.media_type} release")
             values[row.field] = value
             title.provider_fields.remove(row)
         # Preserve a manually recorded or freshly refreshed year independently of its date.

@@ -47,7 +47,7 @@
 </dl>
 {% if movies[0]<overview.media.get('movie',0) %}<a href="{{ url_for('main.analytics_health',field='movie_runtime',tab='media') }}">View movies missing runtime</a>{% endif %}
 <div class="analytics-stack">{% for key,label in media_names.items() %}
-<details class="analytics-card"><summary>{{ {'game':'Game','movie':'Movie','tv':'TV'}[key] }} rankings</summary>
+<details class="analytics-card"><summary>{{ {'game':'Game','movie':'Movie'}.get(key, label) }} rankings</summary>
 {% for title,rows,art in categories[key] %}
 <header class="ranking-banner analytics-art">{{ report.feature_art(art) }}<h3>{{ title }}</h3></header>
 {{ report.ranks(rows) }}{% else %}<p class="muted">No recorded rankings for {{ label|lower }} yet.</p>{% endfor %}
@@ -72,7 +72,7 @@
 </div></article></section>
 
 <section class="analytics-section" id="projection"><h2>Digital storage projection</h2>
-<p class="muted"><strong>Estimated.</strong> Owned movies and TV in your collection. Gaming storage is excluded because installed and archival sizes are unavailable.</p>
+<p class="muted"><strong>Estimated.</strong> Owned movies and TV in your collection. Games, Sports and Music are excluded from this estimate.</p>
 <form class="analytics-card analytics-filters projection-controls" method="get" action="{{ url_for('main.analytics_stats') }}#projection">
 <input type="hidden" name="tab" value="storage">
 <label>Video quality<select name="quality" data-quality-profile>{% for key,(label,bitrate) in profiles.items() %}<option value="{{ key }}" {% if key==assumptions.profile %}selected{% endif %}>{{ label }}{% if key!='custom' %} · {{ bitrate }} Mbps{% endif %}</option>{% endfor %}</select></label>

@@ -62,9 +62,9 @@
 </section>
 <section class="analytics-section" aria-labelledby="pick-heading"><h2 id="pick-heading">What should I pick?</h2>
 <div class="analytics-card picker" data-picker-url="{{ url_for('main.analytics_pick') }}">
-<label class="check"><input type="checkbox" data-picker-pending> Only entries marked Unplayed or Unwatched</label>
+<label class="check"><input type="checkbox" data-picker-pending> Only entries marked Unplayed, Unwatched or Not listened</label>
 <div class="analytics-actions">
-{% for key,label in [('game','Pick a game'),('movie','Pick a movie'),('tv','Pick a TV show'),('all','Surprise me')] %}
+{% for key,label in [('game','Pick a game'),('movie','Pick a movie'),('tv','Pick a TV show'),('sports','Pick sports'),('music','Pick music'),('all','Surprise me')] %}
 <button type="button" class="button {{ 'secondary' if key!='all' }}" data-pick="{{ key }}">{{ label }}</button>{% endfor %}
 </div>
 <button type="button" class="button secondary" data-pick-again hidden>Try Again</button>

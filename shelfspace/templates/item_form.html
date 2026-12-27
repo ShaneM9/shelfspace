@@ -1,16 +1,33 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui with context %}
+{% macro assignments() %}
+{% for key,label in category_labels.items() if not item or key==kind %}
+<fieldset class="collection-fields category-fields" data-collection-fields="{{ key }}" {{ 'hidden disabled' if key!=kind }}>
+  <legend>{{ label }}</legend>
+  <input type="hidden" name="categories_present" value="yes">
+  {% set selected = submitted.getlist('category_id') if submitted else item.categories|map(attribute='id')|map('string')|list if item else request.args.getlist('category_id') %}
+  <div class="category-choices">
+  {% for row in choices if row.media_type==key %}
+    <label class="check"><input type="checkbox" name="category_id" value="{{ row.id }}" {{ 'checked' if row.id|string in selected }}>{{ row.name }}</label>
+  {% endfor %}
+  </div>
+  <label>{{ 'New artist' if key=='music' else 'New sport or event' }}
+    <input name="new_category" maxlength="100" value="{{ submitted.get('new_category','') if submitted and key==kind else '' }}" placeholder="Create and assign on save">
+  </label>
+</fieldset>
+{% endfor %}
+{% endmacro %}
 {% block content %}
 <div class="modal-body" data-dialog-title="{{ 'Edit item' if item else 'Add item' }}">
 <h1>{{ 'Edit item' if item else 'Add item' }}</h1>
-<form method="post" action="{{ request.path }}" data-dirty {% if not item %}data-add-form{% endif %}>
+<form method="post" enctype="multipart/form-data" action="{{ request.path }}" data-dirty {% if not item %}data-add-form{% endif %}>
 {{ ui.csrf() }}
 {% if not item %}
 <input type="hidden" name="status" value="{{ status }}">
 <input type="hidden" name="selection" value="{{ submitted.get('selection','') if submitted else '' }}">
 <input type="hidden" name="local_title" value="{{ submitted.get('local_title','') if submitted else '' }}">
 <div class="form-grid">
-<label>Media type<select name="kind" data-media-type>{% for key in ['game','movie','tv'] %}<option value="{{ key }}" {{ 'selected' if key==kind }}>{{ types[key] }}</option>{% endfor %}</select></label>
+<label>Media type<select name="kind" data-media-type>{% for key in collections %}<option value="{{ key }}" {{ 'selected' if key==kind }}>{{ 'TV Shows' if key=='tv' else types[key] }}</option>{% endfor %}</select></label>
 {{ ui.field('title','Title','text',submitted.get('title') if submitted else '',true) }}
 {% if status=='wishlist' %}
 <div data-season-hint {{ 'hidden' if kind!='tv' }}>{{ ui.wish_field() }}</div>
@@ -24,6 +41,15 @@
 {% endfor %}
 {{ ui.field('release_year','Release year','number',submitted.get('release_year') if submitted else '') }}
 </div>
+<fieldset class="collection-fields" data-collection-fields="sports music" {{ 'hidden disabled' if kind not in category_labels }}>
+<label>Cover artwork<input type="file" name="image" accept="image/*"></label>
+<fieldset class="collection-fields form-grid" data-manual-details {{ 'hidden disabled' if submitted and submitted.get('selection') }}>
+{% for name in ['description','release_date','genres'] %}
+{{ ui.field(name,common[name][0],common[name][1],submitted.get(name) if submitted else '') }}
+{% endfor %}
+</fieldset>
+</fieldset>
+{{ assignments() }}
 {% if status == 'wishlist' %}
 <details><summary>Wishlist details</summary><div class="form-grid">
 {% for name in ['target_price_minor_units','target_currency','wishlist_priority','purchase_url'] %}
@@ -37,6 +63,7 @@
 <label class="check"><input type="checkbox" name="separate_title" value="yes" {{ 'checked' if submitted and submitted.get('separate_title') }}> Create a separate title record</label>
 </details>
 <label class="check" data-artwork-toggle {{ 'hidden' if not submitted or not submitted.get('selection') }}><input type="checkbox" name="metadata_only" value="yes" {{ 'checked' if submitted and submitted.get('metadata_only') }}> Save metadata without artwork</label>
+<button type="button" class="quiet" data-clear-selection {{ 'hidden' if not submitted or not submitted.get('selection') }}>Switch to manual entry</button>
 <p data-selected-result role="status">{{ 'Metadata result selected.' if submitted and submitted.get('selection') }}</p>
 <div class="actions"><button type="button" class="button secondary" data-provider>Search for metadata</button><button class="button" data-add-submit>{{ 'Save with metadata' if submitted and submitted.get('selection') else 'Save manually' }}</button></div>
 {% else %}
@@ -48,6 +75,7 @@
 {% for name,(label,kind_field) in detail_fields.items() %}{{ ui.field(name,label,kind_field,submitted.get(name) if submitted else metadata.get(name)) }}{% endfor %}
 </div></details>
 <label class="check"><input type="checkbox" name="detach_title" value="yes"> Use a separate title record for this copy</label>
+{{ assignments() }}
 <h2>Ownership</h2>
 <div class="form-grid">
 {{ ui.collection_select(item,platforms,formats,kind,submitted|default(none)) }}
@@ -68,7 +96,7 @@
 {% endif %}
 {% if status=='owned' %}
 <input type="hidden" name="preserve_legacy_status" value="yes">
-<label>Watch or play status {{ ui.progress_select(progress_options, submitted.get('progress') if submitted else item.progress if item else none) }}</label>
+<label>{{ ui.status_label(kind) }} {{ ui.progress_select(progress_options, submitted.get('progress') if submitted else item.progress if item else none) }}</label>
 {% endif %}
 </div>
 <div class="actions"><a class="button secondary" href="{{ url_for('main.item',item_id=item.id) }}" data-modal>Cancel</a><button class="button">Save changes</button></div>

@@ -143,6 +143,24 @@ class TitleArtwork(db.Model):
     asset = db.relationship(Artwork)
 
 
+class Category(db.Model):
+    __tablename__ = "collection_categories"
+    id = db.Column(db.Integer, primary_key=True)
+    media_type = db.Column(db.String, nullable=False)
+    name = db.Column(db.String, nullable=False)
+    name_key = db.Column(db.String, nullable=False)
+    position = db.Column(db.Integer, nullable=False)
+    __table_args__ = (UniqueConstraint("media_type", "name_key"), {"sqlite_autoincrement": True})
+
+
+item_categories = db.Table(
+    "item_categories",
+    db.Column("item_id", db.ForeignKey("collection_items.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("category_id", db.ForeignKey("collection_categories.id", ondelete="CASCADE"),
+              primary_key=True, index=True),
+)
+
+
 class Item(db.Model):
     __tablename__ = "collection_items"
     id = db.Column(db.Integer, primary_key=True)
@@ -189,6 +207,8 @@ class Item(db.Model):
     format = db.relationship(Format)
     seasons = db.relationship("Season", cascade="all, delete-orphan", order_by="Season.number")
     television = db.relationship("TelevisionOwnership", uselist=False, cascade="all, delete-orphan")
+    categories = db.relationship(Category, secondary=item_categories, passive_deletes=True,
+                                 order_by=(Category.position, Category.id))
     memberships = db.relationship("Membership", back_populates="item", passive_deletes=True)
 
     @property
@@ -281,6 +301,11 @@ class External(db.Model):
     identifiers = db.Column(db.JSON)
     __table_args__ = (UniqueConstraint("provider", "provider_id", "media_type"),)
 
+    @property
+    def source_kind(self):
+        # The existing unique key scopes provider IDs by collection and provider catalogue.
+        return self.media_type.rsplit(":", 1)[-1]
+
 
 class Override(db.Model):
     __tablename__ = "metadata_overrides"
@@ -331,6 +356,7 @@ class MediaCompany(db.Model):
 
 class CustomList(db.Model):
     __tablename__ = "custom_lists"
+    origin_kind = db.Column(db.String)
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String, nullable=False)
     description = db.Column(db.Text)

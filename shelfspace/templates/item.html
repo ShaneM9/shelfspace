@@ -36,6 +36,11 @@
         {% for name,(label,field_kind) in detail_fields.items() if metadata.get(name) and name!='classification' %}
         <tr><th scope="row">{{ labels.get(name,label) }}</th><td>{{ metadata[name] }}</td></tr>
         {% endfor %}
+        {% if kind in category_labels %}<tr><th scope="row">{{ category_labels[kind] }}</th><td>
+          {% for row in item.categories %}
+          {% if status=='owned' %}<a href="{{ url_for('main.category_library',kind=kind,category_id=row.id) }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}{{ ' · ' if not loop.last }}
+          {% else %}Uncategorised{% endfor %}
+        </td></tr>{% endif %}
         {% if title.genres %}<tr><th scope="row">Genres</th><td>{{ title.genres|map(attribute='name')|join(' · ') }}</td></tr>{% endif %}
         {% if title.original_language %}<tr><th scope="row">Language</th><td>{{ title.original_language }}</td></tr>{% endif %}
         {% if item.platform %}<tr><th scope="row">Platform</th><td>{{ item.platform.name }}</td></tr>{% endif %}
@@ -186,13 +191,13 @@
 <label>Upload cover<input type="file" name="image" accept="image/*" required></label><button class="button secondary">Save cover</button>
 </form>
 <div class="actions"><button type="button" class="button secondary" data-provider data-kind="{{ kind }}" data-query="{{ item.title.title }}" data-year="{{ item.title.release_year or '' }}" data-platform="{{ item.platform.name if item.platform else '' }}" data-target="{{ url_for('main.provider_artwork',item_id=item.id) }}">Find provider artwork</button>
-{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.provider_artwork',item_id=item.id,mapping=mapping.id) }}" data-modal>{{ provider_info[mapping.provider].name }} artwork</a>{% endfor %}
+{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.provider_artwork',item_id=item.id,mapping=mapping.id) }}" data-modal>{{ provider_info[mapping.provider].name }}{{ ' · ' ~ types[mapping.source_kind] if kind in category_labels }} artwork</a>{% endfor %}
 </div></details>
 </div>
 {% if item.title.gallery %}<div class="gallery">{% for link in item.title.gallery if link.asset.role=='screenshot' %}<a href="{{ url_for('main.artwork',asset_id=link.asset_id) }}"><img src="{{ url_for('main.artwork',asset_id=link.asset_id) }}" alt="Screenshot {{ loop.index }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
 <div class="actions">
 <a class="button secondary" href="{{ url_for('main.download_item',item_id=item.id) }}">Download data</a>
-{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.item_metadata',item_id=item.id,mapping=mapping.id) }}" data-modal>Refresh {{ provider_info[mapping.provider].name }}</a>{% endfor %}
+{% for mapping in item.title.external if prefs[mapping.provider~'_enabled'] %}<a class="button secondary" href="{{ url_for('main.item_metadata',item_id=item.id,mapping=mapping.id) }}" data-modal>Refresh {{ provider_info[mapping.provider].name }}{{ ' · ' ~ types[mapping.source_kind] if kind in category_labels }}</a>{% endfor %}
 <button type="button" class="button secondary" data-provider data-kind="{{ kind }}" data-query="{{ item.title.title }}" data-year="{{ item.title.release_year or '' }}" data-platform="{{ item.platform.name if item.platform else '' }}" data-target="{{ url_for('main.item_metadata',item_id=item.id) }}">Search for metadata</button>
 </div>
 {% endblock %}

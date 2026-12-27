@@ -383,6 +383,7 @@ class ProviderService:
     def clear(self):
         with self.cache_lock:
             self.cache.clear()
+            self.adapters["wikidata"]._last_lookup = None
             self.thumbnails.clear()
 
     def search_one(self, provider, kind, query, year, platform, prefs, platform_id=None, strict_platform=False):

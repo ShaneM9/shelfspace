@@ -43,10 +43,10 @@
 {% for kind, label, count, link, assets in values %}
 <a href="{{ link }}" class="blade tone-{{ kind }}">
   {% if assets and prefs.blade_artwork=='collage' %}<span class="blade-collage" aria-hidden="true">
-  {% for asset in assets %}<img src="{{ url_for('main.artwork',asset_id=asset) }}" alt="" decoding="async">{% endfor %}
-  </span>{% elif assets %}<img class="blade-art" src="{{ url_for('main.artwork',asset_id=assets[0]) }}" alt="">{% endif %}
+  {% for asset in assets %}<img src="{{ url_for('main.artwork',asset_id=asset) }}" alt="" decoding="async" loading="lazy">{% endfor %}
+  </span>{% elif assets %}<img class="blade-art" src="{{ url_for('main.artwork',asset_id=assets[0]) }}" alt="" loading="lazy">{% endif %}
   <span class="blade-mark">{{ icon(kind) }}</span>
-  <span class="blade-label"><strong>{{ 'TV Shows' if kind=='tv' else label }}</strong><small>{% if count is none %}Coming soon{% else %}{{ count }} {{ 'list' if kind == 'lists' else 'item' }}{{ '' if count == 1 else 's' }}{% endif %}</small></span>
+  <span class="blade-label"><strong>{{ 'TV Shows' if kind=='tv' else label }}</strong><small>{{ count }} {{ 'list' if kind == 'lists' else 'item' }}{{ '' if count == 1 else 's' }}</small></span>
 </a>
 {% endfor %}
 </nav>
@@ -68,14 +68,14 @@
 </a>
 {% endmacro %}
 
-{% macro list_case(record) %}
+{% macro list_case(record, count=none) %}
 <a class="case" href="{{ url_for('main.list_view',list_id=record.id) }}">
   <span class="case-cover tone-lists hue-{{ record.id % 6 }}">
   {% if record.cover_id %}<img src="{{ url_for('main.artwork',asset_id=record.cover_id) }}" alt="" loading="lazy">
   {% else %}<span class="case-placeholder">{{ icon('lists') }}<strong>{{ record.name }}</strong></span>{% endif %}
   </span>
   <span class="case-title">{{ record.name }}</span>
-  <small class="case-detail">{{ record.memberships|length }} items</small>
+  <small class="case-detail">{{ count if count is not none else record.memberships|length }} items</small>
 </a>
 {% endmacro %}
 
@@ -115,6 +115,10 @@
 {% endmacro %}
 
 
+{% macro status_label(kind) -%}
+{{ 'Play status' if kind=='game' else 'Listening status' if kind=='music' else 'Watch status' if kind in ('movie','tv','screen','sports') else 'Progress status' }}
+{%- endmacro %}
+
 {% macro progress_select(options, current) %}
 <select name="progress">
 {% for option in options %}<option {{ 'selected' if loop.index0 * 50 == current|progress_value }}>{{ option }}</option>{% endfor %}
@@ -126,7 +130,7 @@
 {% set value = record.progress|progress_value if record.progress else record.progress_percent %}
 {% if mode!='hidden' and value is not none %}
 <span class="case-consumption consumption-{{ 'done' if value==100 else 'active' if value else 'neutral' }}">
-{% if mode in ['both','status'] %}<small>{{ 'In Progress' if value==50 else record.progress or '' }}</small>{% endif %}
+{% if mode in ['both','status'] %}<small>{{ {'music':'Listening','sports':'Watching'}.get(record.title.media_type, 'In Progress') if value==50 else record.progress or '' }}</small>{% endif %}
 {% if mode in ['both','bar'] or not record.progress %}<progress value="{{ value }}" max="100" aria-label="Progress"></progress>{% endif %}
 </span>{% endif %}
 {% endmacro %}
@@ -155,14 +159,16 @@
 {% endmacro %}
 
 {% macro play(record, number=none, episode=none) %}
+{% if record.title.media_type in ('movie','tv') and record.ownership_status=='owned' %}
 <button class="play" type="button" data-play="{{ record.id }}"{% if number is not none %} data-season="{{ number }}" data-episode="{{ episode }}"{% endif %} aria-label="Play {{ record.title.title }}{% if episode %}, episode {{ episode }}{% endif %}" aria-description="Playback coming soon" title="Playback coming soon">{{ icon('play') }}</button>
+{% endif %}
 {% endmacro %}
 
 {% macro poster(record) %}
 <div class="case-cover poster tone-{{ record.title.media_type }}" style="--poster-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }}">
 {% if record.front %}<img src="{{ url_for('main.artwork',asset_id=record.front.id) }}" alt="{{ record.title.title }} cover">
 {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong></span>{% endif %}
-{% if record.ownership_status=='owned' %}{{ play(record) }}{% endif %}
+{{ play(record) }}
 </div>
 {% endmacro %}
 
@@ -184,7 +190,7 @@
 {% if record.ownership_status=='owned' %}
 <form action="{{ url_for('main.item_personal',item_id=record.id) }}" method="post" class="progress-control" data-status>
   {{ csrf() }}
-  <label><span>{{ 'Play status' if record.title.media_type=='game' else 'Watch status' }}</span>{{ progress_select(options,record.progress) }}</label>
+  <label><span>{{ status_label(record.title.media_type) }}</span>{{ progress_select(options,record.progress) }}</label>
   <progress class="meter" value="{{ record.progress|progress_value }}" max="100" aria-label="My progress"></progress>
   <noscript><button class="button">Save</button></noscript>
 </form>

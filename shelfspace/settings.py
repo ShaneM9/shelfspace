@@ -27,6 +27,7 @@ OPTIONS = {
     "blade_artwork": ("Homepage blade artwork", {"collage": "Artwork collages", "static": "Single cover",
                                                 "minimal": "Minimal"}),
     "startup": ("Default startup page", {"home": "Home", "game": "Games", "movie": "Movies", "tv": "TV",
+                                         "sports": "Sports", "music": "Music",
                                         "wishlist": "Wishlist", "lists": "My Lists"}),
     "sort": ("Default sort order", SORTS),
     "view": ("Default view", {"shelf": "Shelf", "grid": "Compact grid"}),

@@ -10,6 +10,7 @@ Shelfspace uses SQLite with foreign keys, WAL mode and a five-second busy timeou
 | `tv_season_edits` | Local season posters and individual episode names, summaries and images |
 | `tv_season_artwork` | Provider image links to stored WebP assets by copy, season and episode |
 | `platforms`, `formats` | Seeded and custom browse and display preferences, case ratios, provider mappings and logo references |
+| `collection_categories`, `item_categories` | User-ordered Sports & Events or Artists and their many-to-many copy assignments |
 | `genres`, `media_genres` | Shared genre names and title associations |
 | `people`, `media_credits`, `companies`, `media_companies` | Role and order for normalised credits, with display text stored in the type-specific detail records |
 | `external_metadata`, `metadata_overrides`, `provider_fields` | Unique provider identity, user edits, field-level source and optional cache expiry |
@@ -35,6 +36,10 @@ Cover and thumbnail references are independent at title and edition level, and l
 - `0007` adds `tv_seasons` keyed by collection item and season number. Existing TV ownership selections and series metadata remain intact. TV and game details gain optional age classifications. The nullable `watch_position_seconds` and `watch_duration_seconds` columns on `collection_items` are reserved for playback. Changing manual progress leaves both untouched.
 - `0008` adds `tv_season_edits` for local edits keyed by collection item, season and episode. Episode zero identifies the season poster. Provider expiry leaves these edits intact.
 - `0009` adds `tv_season_artwork` without changing any existing seasons or edits. Episode zero is a poster. Other rows are stills. Links are removed with their season or expired artwork. Browsing reads only local assets, with uploads taking priority.
+
+- `0010` adds category and membership tables, a reverse lookup index and a nullable `custom_lists.origin_kind`. No existing rows are rewritten. Category IDs are never reused. Name keys collapse whitespace and use NFKC normalisation and Unicode case folding within each collection. Deleting either endpoint cascades to its links only. The origin keeps a newly created, empty list in its section. All custom lists can still mix collections.
+
+`media_titles.media_type` now accepts `sports` and `music`. The current video metadata adapters reuse `movie_details` for shared fields and `tv_details` for series-only extras. The physical format remains on each copy. For the two new collections, `external_metadata.media_type` uses a scoped key such as `music:tv` or `sports:movie`. The existing provider, ID and type uniqueness constraint continues to distinguish movie and TV catalogues. Previous keys stay unchanged.
 
 Libretro platform data and conditional request validators live in a separate `libretro-catalogue.sqlite3` file. A platform refresh replaces only its index rows after parse validation. It does not write to the collection database.
 

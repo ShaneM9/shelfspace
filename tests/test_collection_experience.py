@@ -79,10 +79,10 @@ def test_blade_artwork_prioritises_favourites_and_preserves_category(app, client
             db.session.flush()
             ids.append(cover.id)
         db.session.commit()
-        assert blade_covers("owned", "game", "collage") == [ids[1], ids[0]]
-        assert blade_covers("owned", "game", "static") == [ids[1]]
-        assert blade_covers("owned", "game", "minimal") == []
-        assert blade_covers("wishlist", None, "collage") == [ids[2]]
+        assert blade_covers("owned", "collage", Title.media_type)["game"] == [ids[1], ids[0]]
+        assert blade_covers("owned", "static", Title.media_type)["game"] == [ids[1]]
+        assert blade_covers("owned", "minimal", Title.media_type)["game"] == []
+        assert blade_covers("wishlist", "collage", Title.media_type)["game"] == [ids[2]]
     assert b"blade-collage" in client.get("/home").data
 
 

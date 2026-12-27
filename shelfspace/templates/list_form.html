@@ -5,6 +5,7 @@
 <h1>{{ 'Edit list' if record else 'New list' }}</h1>
 <form method="post" action="{{ request.path }}" enctype="multipart/form-data" data-dirty>
 {{ ui.csrf() }}
+{% if not record %}<input type="hidden" name="origin_kind" value="{{ request.values.get('origin_kind','') }}">{% endif %}
 <div class="form-grid">
 {{ ui.field('name','Name','text',record.name if record else '',true) }}
 {{ ui.field('position','Display order','number',record.position if record else '') }}

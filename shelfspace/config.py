@@ -24,8 +24,11 @@ DEFAULTS = {
     "screenshot_limit": 5, "igdb_enabled": False, "tmdb_enabled": False,
     "tvmaze_enabled": True, "wikidata_enabled": True, "libretro_enabled": True,
 }
-TYPES = {"game": "Games", "movie": "Movies", "tv": "TV", "screen": "All"}
-FAVOURITES = {"game": "Game Favourites", "movie": "Movie Favourites", "tv": "TV Favourites"}
+CATEGORY_LABELS = {"sports": "Sports & Events", "music": "Artists"}
+COLLECTIONS = {"game": "Games", "movie": "Movies", "tv": "TV", "sports": "Sports", "music": "Music"}
+TYPES = COLLECTIONS | {"screen": "All"}
+FAVOURITES = {"game": "Game Favourites", "movie": "Movie Favourites", "tv": "TV Favourites",
+              "sports": "Sports Favourites", "music": "Music Favourites"}
 ROLES = {"cover": "covers", "thumbnail": "thumbnails", "backdrop": "backdrops",
          "screenshot": "screenshots", "logo": "platform-logos", "list": "list-artwork"}
 

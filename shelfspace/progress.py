@@ -4,17 +4,21 @@ from datetime import date
 from .models import now
 
 LEGACY_OPTIONS = {
+    "sports": ("In Progress", "Rewatching"),
+    "music": ("In Progress",),
     "game": ("Unplayed", "Playing", "Completed", "On hold", "Abandoned", "Replaying"),
     "movie": ("Unwatched", "Watching", "Watched", "On hold", "Dropped", "Rewatching"),
     "tv": ("Unwatched", "Watching", "Up to date", "Completed", "On hold", "Dropped", "Rewatching"),
 }
 STATUS_OPTIONS = {
+    "sports": ("Unwatched", "Watching", "Watched"),
+    "music": ("Not listened", "Listening", "Listened"),
     "game": ("Unplayed", "In Progress", "Completed"),
     "movie": ("Unwatched", "In Progress", "Watched"),
     "tv": ("Unwatched", "In Progress", "Watched"),
 }
-ACTIVE = ("In Progress", "Playing", "Watching", "Replaying", "Rewatching")
-COMPLETED = ("Completed", "Watched", "Up to date")
+ACTIVE = ("Listening", "In Progress", "Playing", "Watching", "Replaying", "Rewatching")
+COMPLETED = ("Listened", "Completed", "Watched", "Up to date")
 DATES = {
     "progress_started_on": "Started on",
     "progress_completed_on": "Completed on",

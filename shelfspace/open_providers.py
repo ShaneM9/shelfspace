@@ -135,6 +135,7 @@ def language_code(language):
 
 class Wikidata:
     name = "wikidata"
+    _last_lookup = None
 
     def __init__(self, version=None):
         self.http = Transport(self.name, 1, 1)
@@ -162,12 +163,22 @@ class Wikidata:
         labels = entity.get("labels", {})
         return (labels.get(language) or labels.get("en") or {}).get("value", fallback)
 
-    def search(self, kind, query, language):
-        lang = language_code(language)
+    def lookup(self, query, lang):
+        # Movie and TV classification uses the same hit list. ProviderService serialises searches.
+        import time
+        key = (query.casefold(), lang)
+        if self._last_lookup and self._last_lookup[0] == key and self._last_lookup[1] > time.monotonic():
+            return self._last_lookup[2]
         hits = self.get(WIKIMEDIA, action="wbsearchentities", search=query, language=lang, limit=20).get("search", [])
         records = self.entities([row["id"] for row in hits], lang, "claims")
         types = {cls for entity in records.values() for cls in ids(entity, "P31")}
         parents = self.entities(sorted(types - set.union(*KIND_CLASSES.values())), lang, "claims")
+        self._last_lookup = key, time.monotonic() + 300, (hits, records, parents)
+        return hits, records, parents
+
+    def search(self, kind, query, language):
+        lang = language_code(language)
+        hits, records, parents = self.lookup(query, lang)
         eligible = []
         for row in hits:
             item = records.get(row["id"], {})

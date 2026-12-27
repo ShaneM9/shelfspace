@@ -1,6 +1,6 @@
 # 📺 Shelfspace
 
-Catalogue games, movies and TV shows, including multiple editions and individual seasons. Browse shelves, track progress, build lists and explore your collection with analytics. Manual entry and local search work offline. Metadata lookups and update checks use the network.
+Catalogue games, movies, TV shows, sports and music releases, including multiple editions and individual seasons. Browse shelves, track progress, build lists and explore your collection with analytics. Manual entry and local search work offline. Metadata lookups and update checks use the network.
 
 ## Choose an edition
 
@@ -12,7 +12,7 @@ Catalogue games, movies and TV shows, including multiple editions and individual
 | Access | Local loopback, no sign-in | One provisioned owner, HTTPS for LAN access |
 | Installation | [Desktop guide](DESKTOP.md) | [Docker quick start](INSTALL.md) and [server configuration](SERVER_EDITION.md) |
 
-Both editions use [one version](shelfspace/version.py). Find the matching files under [GitHub Releases](https://github.com/ShaneM9/shelfspace/releases) once published. Server images use `ghcr.io/shanem9/shelfspace:<version>`. The deployment ZIP pins a specific digest. Prereleases have their own tags and do not advance `latest`. The first unified publication and NAS validation are pending. You can build locally from this checkout.
+Both editions use [one version](shelfspace/version.py). Find the matching files under [GitHub Releases](https://github.com/ShaneM9/shelfspace/releases) once published. Server images use `ghcr.io/shanem9/shelfspace:<version>`. The deployment ZIP pins a specific digest. Prereleases have their own tags and do not advance `latest`. You can build locally from this checkout.
 
 ## First launch and upgrades
 
@@ -23,11 +23,15 @@ Both editions use [one version](shelfspace/version.py). Find the matching files 
 
 ## 🎮 Add your first title
 
-1. Choose **Add item**, pick Games, Movies or TV, and enter a title. Choose **Save manually** for offline entry, or **Search for metadata** and select a match.
+1. Choose **Add item**, pick Games, Movies, TV Shows, Sports or Music, and enter a title. Choose **Save manually** for offline entry, or **Search for metadata** and select a match.
 2. Add the platform, format or edition you own. You can keep multiple copies of the same title.
 3. Open **More info…** to upload a cover, add notes, edit metadata or place the item in a list. On the Wishlist you can specify a TV season, then use **Move to collection** after buying it.
 
 Choose **Movies**, **TV Shows** or **Games** on Home or in the side menu. Under **Your Library**, open the media tile or choose a console. Console searches and filters stay on that platform. Mark a title **In Progress** to put it into **Continue Watching** or **Currently Playing**.
+
+For **Sports** and **Music**, use **Manage sports & events** or **Manage artists** to organise the tiles. Tick any number of categories in Add or Edit, or create one while saving. Adding from a tile preselects it. Removing a category keeps its items. With no remaining assignment, an owned copy appears under **Uncategorised**. The collection link shows every visible copy. The lists link shows lists created there and shared lists containing items from that collection.
+
+Choose **Watching** or **Listening** on a title to show it on its landing page. These controls track status only. Both collections search the enabled movie and TV providers and retain your chosen collection when you select a result. You can also enter a release date, description, genres and cover manually.
 
 **More info…** opens the first owned copy of a TV show. Its season row shows all copies of the same title. Owned seasons open in colour with their own progress. A centred bookmark marks a wishlisted season and opens its wishlist entry. Use **Manage** in the preview to edit a specific copy.
 
@@ -53,7 +57,7 @@ TVmaze searches television and Wikidata searches games, films and TV without an 
 
 In Desktop Edition on Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Desktop provider credentials use the operating system credential store. For Server, see [complete backup and recovery](SERVER_EDITION.md#complete-backup-and-recovery).
 
-Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0009`. Libretro indexes can be downloaded again separately.
+Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0010`. Libretro indexes can be downloaded again separately.
 
 ## 🧪 Beta status and roadmap
 

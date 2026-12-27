@@ -2,6 +2,8 @@
 
 Settings → **Metadata Providers** lists availability, supported fields, artwork, connection checks and attribution. Choose a preferred order independently for games, movies and TV. In the search dialog, choose **Preferred**, an enabled provider, or **All enabled**. Preferred moves to the next provider when the first one is unavailable or has no matches. All enabled returns separate results for each provider.
 
+Sports and Music use both the movie and television preferences. Preferred searches each catalogue in its own priority order. The result label shows which catalogue supplied the record. A single-provider search uses only the catalogues supported by that provider. If one search fails, the other can still return results. The collection you chose stays the same when refreshing a title or choosing artwork. You can switch back to manual entry before saving.
+
 Manual entry, uploads and local collection search work without provider configuration. Selecting a search result is always required. You can save the result as metadata only, review a provider change on an existing item, or use **Change artwork → Find provider artwork** to choose a cover separately.
 
 ## Credential-free providers

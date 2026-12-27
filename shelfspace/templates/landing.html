@@ -9,8 +9,18 @@
 </div>
 {% include "_discovery.html" %}
 <section class="section library-section landing-library">
-  <div class="section-heading"><h2>Your Library</h2></div>
+  {% if kind in category_labels %}
+  <div class="section-heading category-heading">
+    <h2>{{ category_labels[kind] }}</h2>
+    <nav aria-label="{{ heading }} library">
+      <a href="{{ url_for('main.manage_categories',kind=kind) }}">{{ 'Manage artists' if kind=='music' else 'Manage sports & events' }}</a>
+      <a href="{{ url_for('main.collection',kind=kind,status='owned') }}">{{ heading }} collection</a>
+      <a href="{{ url_for('main.lists',kind=kind) }}">{{ heading }} lists</a>
+    </nav>
+  </div>
+  {% else %}<div class="section-heading"><h2>Your Library</h2></div>{% endif %}
   {% if blades %}{{ ui.blades(blades) }}
+  {% elif kind in category_labels %}{{ ui.ghosts("Create an artist or add a music title to start your shelf." if kind=='music' else "Create a sport or event, or add a sports title to start your shelf.") }}
   {% else %}{{ ui.ghosts("Your consoles will appear here when you add a game.") }}{% endif %}
 </section>
 {% endblock %}

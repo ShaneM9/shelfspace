@@ -17,7 +17,7 @@ from flask_migrate import Migrate, upgrade
 from sqlalchemy import event
 from werkzeug.exceptions import SecurityError
 
-from .config import DEFAULTS, ROLES, TYPES, data_directory
+from .config import CATEGORY_LABELS, COLLECTIONS, DEFAULTS, ROLES, TYPES, data_directory
 from .editions import EDITIONS, TRUSTED_HOSTS, Edition
 from .instance import instance_lock
 from .models import Setting, db
@@ -249,6 +249,7 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
         from .provider_info import PROVIDERS
         prefs = preferences() if not policy or g.get("owner_identity") else DEFAULTS
         return {"csrf_token": csrf_token, "prefs": prefs, "types": TYPES, "provider_info": PROVIDERS,
+                "collections": COLLECTIONS, "category_labels": CATEGORY_LABELS,
                 "owner_authenticated": bool(policy and g.get("owner_identity")),
                 "app_version": app_version, "edition_profile": profile,
                 "update_notice": updates.release if updates.release and updates.release.version != updates.prefs["dismissed"] and not updates.error else None,

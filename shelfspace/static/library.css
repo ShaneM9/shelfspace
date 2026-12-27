@@ -43,8 +43,6 @@
 }
 body:has(.settings-notices) .back-top { display:none; }
 .library-shell .footer { padding-right:4.4rem; }
-.coming-soon { display:grid; justify-items:center; align-content:center; min-height:65vh; gap:1rem; text-align:center; }
-.coming-soon svg { color:var(--light); width:5rem; height:5rem; }
 .tone-sports { --tile:#103736; --light:#99f8cf; --motif:radial-gradient(ellipse at 50% 0%,#57e49e55,transparent 70%),repeating-linear-gradient(115deg,#98fbb40d 0 25px,transparent 26px 52px); }
 .tone-music { --tile:#442a2d; --light:#ffdfae; --motif:radial-gradient(ellipse at 10% 5%,#eb952d77,transparent 68%),repeating-radial-gradient(circle at 90% 40%,#ffecbb22 1px 2px,transparent 3px 10px); }
 
@@ -340,3 +338,29 @@ a.season-card:hover .case-cover { outline:2px solid var(--accent-light); }
 [data-offline-art] { display:grid; gap:.65rem; }
 [data-offline-art] output { color:var(--accent-light); font-size:.92rem; }
 [data-offline-art] output:empty { display:none; }
+
+.page-heading:has(.category-title) > div { min-width:0; overflow-wrap:anywhere; }
+.spotlight:is(.tone-sports,.tone-music) .spotlight-copy { text-shadow:0 1px 5px #0c0916; }
+.watch-tile:is(.tone-sports,.tone-music) { background:var(--motif),var(--tile); }
+@media(max-width:900px) {
+  .spotlight:is(.tone-sports,.tone-music) .item-backdrop { opacity:.48; }
+}
+.category-heading, .category-heading nav { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1.25rem; }
+.category-heading nav { font-size:.92rem; }
+.category-manager { max-width:50rem; }
+.category-row { display:flex; align-items:center; gap:.75rem; padding:.65rem 0; border-top:1px solid #ffffff1f; }
+.category-row .inline-form { flex:1; min-width:0; margin:0; }
+.category-row input { flex:1; min-width:6rem; }
+.category-row .actions { margin:0; flex-wrap:nowrap; }
+.category-row .quiet { display:grid; place-items:center; }
+.collection-fields { border:0; padding:0; min-width:0; margin:.8rem 0; }
+.category-fields { padding:1rem; border:1px solid #ffffff25; border-radius:.8rem; }
+.category-fields legend { font-weight:650; padding:0 .35rem; }
+.category-choices { display:flex; gap:.65rem 1.2rem; flex-wrap:wrap; max-height:11rem; overflow:auto; }
+.category-choices:not(:empty) { margin-bottom:1rem; }
+.category-choices label { overflow-wrap:anywhere; }
+@media(max-width:680px) {
+  .category-row { flex-wrap:wrap; justify-content:flex-end; }
+  .category-row .inline-form { flex:1 0 100%; display:flex; flex-wrap:nowrap; }
+  .category-heading nav { gap:.65rem 1rem; }
+}

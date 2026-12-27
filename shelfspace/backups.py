@@ -25,6 +25,7 @@ MAX_RESTORE = 8 * 1024 ** 3
 
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
+SUPPORTED_SCHEMAS = ("0004", "0005", "0006", "0007", "0008", "0009", "0010")
 SCHEMA_SQL = "SELECT type, name, tbl_name, sql FROM sqlite_schema"
 
 
@@ -102,7 +103,7 @@ def restore(upload, pre_restore):
             raise ValueError("The backup manifest is missing or invalid.")
         manifest = json.loads(archive.read("manifest.json"))
         if (not isinstance(manifest, dict) or manifest.get("application") != "Shelfspace"
-                or manifest.get("format") != 1 or manifest.get("schema") not in {"0004", "0005", "0006", "0007", "0008", schema_head()}):
+                or manifest.get("format") != 1 or manifest.get("schema") not in SUPPORTED_SCHEMAS):
             raise ValueError("The backup uses an unsupported schema or format.")
         archive_schema = manifest["schema"]
         assets = manifest.get("assets")

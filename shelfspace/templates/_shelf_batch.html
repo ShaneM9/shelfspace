@@ -11,7 +11,7 @@
   {% if grouped_platform or grouped_format %}</details>{% endif %}
 {% else %}
   {% if not offset %}<div class="empty shelf-empty">{{ ui.ghosts("Nothing on this shelf just yet.") }}<span>{{ ui.icon(kind or 'lists') }}</span><h2>{{ 'This favourites list is empty' if favourites_heading and not request.args.get('q') and not letter else 'No matching items' if request.query_string else 'This shelf is empty' }}</h2>
-    {% if favourites_heading %}<p>Select the heart on an item to add it here.</p>{% elif custom_list %}<p>Open any item to add it to this list.</p>{% elif not request.query_string and kind!='progress' %}<p>Add a title to start filling this shelf.</p><a class="button" href="{{ url_for('main.add_item',kind='movie' if kind in ('screen','all') else kind,status=status,platform_id=console_id or none) }}" data-modal>Add item</a>{% endif %}
+    {% if favourites_heading %}<p>Select the heart on an item to add it here.</p>{% elif custom_list %}<p>Open any item to add it to this list.</p>{% elif not request.query_string and kind!='progress' %}<p>Add a title to start filling this shelf.</p><a class="button" href="{{ url_for('main.add_item',kind='movie' if kind in ('screen','all') else kind,status=status,platform_id=console_id or none,category_id=category_id or none) }}" data-modal>Add item</a>{% endif %}
   </div>{% endif %}
 {% endfor %}
 </div>

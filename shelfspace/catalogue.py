@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import joinedload
 
+from .config import CATEGORY_LABELS
 from .models import (Company, Credit, Format, GameDetails, Genre, Item, MediaCompany, MovieDetails,
                      Override, Person, Platform, Title,
                      TVDetails, TelevisionOwnership, db)
@@ -95,11 +96,31 @@ def set_genres(title, value):
     title.genres = records
 
 
+def detail_groups(kind):
+    """Reuse the existing detail rows. Shared video fields have a single owner."""
+    if kind in CATEGORY_LABELS:
+        yield "movie", DETAILS["movie"][1]
+        yield "tv", {k: v for k, v in DETAILS["tv"][1].items() if k not in DETAILS["movie"][1]}
+    else:
+        yield kind, DETAILS[kind][1]
+
+
+def detail_fields(kind):
+    return {name: value for _, fields in detail_groups(kind) for name, value in fields.items()}
+
+
+def extra_values(title):
+    return {name: getattr(detail, name) for key, _ in detail_groups(title.media_type)
+            if (detail := getattr(title, key)) is not None
+            for name in ("platform_releases", "links", "season_info") if hasattr(detail, name)}
+
+
 def field_values(title):
-    detail = getattr(title, title.media_type)
     values = {name: getattr(title, name) for name in COMMON if name != "genres"}
     values["genres"] = ", ".join(genre.name for genre in title.genres)
-    values.update({name: getattr(detail, name, None) for name in DETAILS[title.media_type][1]})
+    for key, fields in detail_groups(title.media_type):
+        detail = getattr(title, key)
+        values.update({name: getattr(detail, name, None) for name in fields})
     return values
 
 
@@ -148,19 +169,22 @@ def apply_metadata(title, data, manual=False):
         raise ValueError("Enter a valid release year.")
     if "genres" in data:
         set_genres(title, data["genres"] or "")
-    model, fields = DETAILS[title.media_type]
-    if getattr(title, title.media_type) is None:
-        setattr(title, title.media_type, model())
-    detail = getattr(title, title.media_type)
-    change_fields(detail, data, fields)
-    # A new title's credits may still be pending when the next role is processed.
     matched_records = {}
-    for field in fields:
-        if field in CREDIT_FIELDS and field in data and before[field] != getattr(detail, field):
-            sync_credits(title, field, getattr(detail, field), matched_records)
-    for field in ("platform_releases", "links", "season_info"):
-        if hasattr(detail, field) and field in data and not manual:
-            setattr(detail, field, data[field])
+    for key, fields in detail_groups(title.media_type):
+        detail = getattr(title, key)
+        if detail is None:
+            if key != title.media_type and not any(data.get(name) for name in fields):
+                if key != "tv" or not data.get("season_info"):
+                    continue
+            detail = DETAILS[key][0]()
+            setattr(title, key, detail)
+        change_fields(detail, data, fields)
+        for field in fields:
+            if field in CREDIT_FIELDS and field in data and before[field] != getattr(detail, field):
+                sync_credits(title, field, getattr(detail, field), matched_records)
+        for field in ("platform_releases", "links", "season_info"):
+            if hasattr(detail, field) and field in data and not manual:
+                setattr(detail, field, data[field])
     if manual:
         after = field_values(title)
         overrides = {override.field: override for override in title.overrides}

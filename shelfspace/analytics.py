@@ -4,12 +4,12 @@ from datetime import date, timedelta
 
 from sqlalchemy import JSON, Integer, and_, case, cast, func, select
 
+from .config import COLLECTIONS as MEDIA
 from .models import (
     Artwork, Company, Credit, CustomList, Format, GameDetails, Genre, Item, MediaCompany, Membership,
     MovieDetails, Person, Platform, Season, TVDetails, TelevisionOwnership, Title, TitleArtwork, db, media_genres,
 )
 
-MEDIA = {"game": "Games", "movie": "Movies", "tv": "TV"}
 RELEASE_YEAR = func.coalesce(cast(func.strftime("%Y", Title.release_date), Integer), Title.release_year)
 DECADE = cast(RELEASE_YEAR / 10, Integer) * 10
 COMMUNITY = case((and_(Title.community_rating_scale > 0, Title.community_rating >= 0,
@@ -47,9 +47,9 @@ HEALTH = {
 MEDIA_RANKINGS = {
     "developer": ("Developers", ("game",), lambda name: company_match("developer", name)),
     "publisher": ("Publishers", ("game",), lambda name: company_match("publisher", name)),
-    "director": ("Directors", ("movie",), lambda name: credit_match("director", name)),
-    "cast": ("Actors", ("movie", "tv"), lambda name: credit_match("cast", name)),
-    "production": ("Production companies", ("movie",), lambda name: company_match("production", name)),
+    "director": ("Directors", ("movie", "sports", "music"), lambda name: credit_match("director", name)),
+    "cast": ("Actors", ("movie", "tv", "sports", "music"), lambda name: credit_match("cast", name)),
+    "production": ("Production companies", ("movie", "sports", "music"), lambda name: company_match("production", name)),
     "runtime": ("Movie runtime", ("movie",), lambda value: Title.runtime_minutes == value),
     "country": ("Countries", ("movie",), lambda name: Title.movie.has(MovieDetails.country == name)),
     "network": ("Networks or production companies", ("tv",), lambda name: Title.tv.has(TVDetails.production == name)),
@@ -204,8 +204,11 @@ class Analytics:
             query = query.where(Title.media_type == kind)
         return self.rows(query.group_by(entity.id).order_by(count.desc(), entity.name).limit(limit))
 
-    def details_grouped(self, column, model, limit=8):
-        return self.grouped(column, join=model, filters=(func.length(func.trim(column)) > 0,), limit=limit)
+    def details_grouped(self, column, model, limit=8, kind=None):
+        filters = [func.length(func.trim(column)) > 0]
+        if kind:
+            filters.append(Title.media_type == kind)
+        return self.grouped(column, join=model, filters=filters, limit=limit)
 
     def release(self):
         valid = RELEASE_YEAR.between(1, 9999)
@@ -353,7 +356,7 @@ class Analytics:
         if media in MEDIA:
             query = query.where(Title.media_type == media)
         if pending:
-            query = query.where(Item.progress.in_(("Unplayed", "Unwatched")))
+            query = query.where(Item.progress.in_(("Unplayed", "Unwatched", "Not listened")))
         query = query.order_by(func.random()).limit(1)
         if excluded:
             row = db.session.execute(query.where(Title.id.not_in(

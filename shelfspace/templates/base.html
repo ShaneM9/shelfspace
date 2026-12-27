@@ -20,14 +20,14 @@
   <a class="global-search" href="{{ url_for('main.search') }}" {% if request.endpoint != "owner.login" %}data-modal{% endif %} aria-label="Search">{{ icon('search') }} <span>Search your library</span><kbd>/</kbd></a>
 </header>
 {% macro destination(symbol, label, href) %}
-<a href="{{ href }}" aria-label="{{ label }}" title="{{ label }}"{% if request.path==href or (symbol in ('game','tv','movie') and kind==symbol and status=='owned') or (symbol=='home' and request.path=='/') %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
+<a href="{{ href }}" aria-label="{{ label }}" title="{{ label }}"{% if request.path==href or (symbol in collections and kind==symbol and status=='owned') or (symbol=='home' and request.path=='/') %} aria-current="page"{% endif %}>{{ icon(symbol) }}<span>{{ label }}</span></a>
 {% endmacro %}
 <nav id="library-nav" aria-label="Main navigation">
   <div class="nav-scroll">
     {{ destination('home','Home',url_for('main.home')) }}
     {{ destination('movie','Movies',url_for('main.landing',kind='movie')) }}
     {{ destination('tv','TV Shows',url_for('main.landing',kind='tv')) }}
-    {% for feature in ['sports','music'] %}{{ destination(feature,feature|title,url_for('main.coming_soon',feature=feature)) }}{% endfor %}
+    {% for feature in ['sports','music'] %}{{ destination(feature,feature|title,url_for('main.landing',kind=feature)) }}{% endfor %}
     {{ destination('game','Games',url_for('main.landing',kind='game')) }}
     <hr>
     {{ destination('lists','My Lists',url_for('main.lists')) }}

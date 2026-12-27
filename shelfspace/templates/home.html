@@ -40,7 +40,7 @@
   <div class="section-heading"><h2>My Lists</h2><a href="{{ url_for('main.lists') }}">View all</a></div>
   <div class="shelf-row home-shelf list-strip">
     {{ ui.pinned("Wishlist",url_for("main.wishlist"), wishlist_count ~ (" item" if wishlist_count==1 else " items"),"bookmark") }}
-    {% for record in sample_lists %}{{ ui.list_case(record) }}{% else %}{{ ui.ghosts("Room for a few more lists…", 6) }}{% endfor %}
+    {% for record,count in sample_lists %}{{ ui.list_case(record,count) }}{% else %}{{ ui.ghosts("Room for a few more lists…", 6) }}{% endfor %}
   </div>
 </section>
 {% endblock %}
