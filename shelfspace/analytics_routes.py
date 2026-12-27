@@ -13,7 +13,7 @@ from .analytics_storage import PROFILES, Assumptions, project
 from .models import Format, Item, MovieDetails, Platform, TVDetails, Title
 from .routes import bp, locked
 
-PALETTE = {"game": "#4dd7ef", "movie": "#ad8bff", "tv": "#f78abb",
+PALETTE = {"game": "#4dd7ef", "movie": "#ad8bff", "tv": "#f78abb", "sports": "#65e2bb", "music": "#ff995e",
            "wishlist": "#ffd078", "neutral": "#8492b7"}
 PROJECTION_KEYS = ("quality", "bitrate", "movie_minutes", "episode_minutes", "episodes",
                    "free_percent", "extras_percent", "estimate_missing")
@@ -175,7 +175,7 @@ def analytics_stats():
             if rank == "runtime":
                 continue
             for key in kinds:
-                rows = (analytics.details_grouped(*fields[rank], limit=5) if rank in fields
+                rows = (analytics.details_grouped(*fields[rank], limit=5, kind=key) if rank in fields
                         else analytics.credits(rank, key))
                 if not rows:
                     continue

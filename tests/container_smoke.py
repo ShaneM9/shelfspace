@@ -47,9 +47,10 @@ def desktop_fixture(root, title):
     client = desktop.test_client()
     try:
         code = csrf(client.get("/home").data)
-        for kind in ("game", "movie", "tv"):
+        for kind in ("game", "movie", "tv", "sports", "music"):
             result = client.post(f"/item/new?kind={kind}", data={
                 "csrf": code, "title": f"{title} {kind}", "notes": "A portable note",
+                "new_category": "Live events" if kind in ("sports", "music") else "",
             })
             assert result.status_code == 302
         result = client.post("/item/1/lists", data={"csrf": code, "new_list": "Test collection"})
@@ -87,6 +88,8 @@ def assert_desktop_import(root, payload):
             assert db.session.get(Item, 1).title.title == f"{TITLE} game"
             assert db.session.get(Item, 2).cover is not None
             assert db.session.get(Item, 3).notes == "A portable note"
+            for item_id, kind in [(4, "sports"), (5, "music")]:
+                assert db.session.get(Item, item_id).categories[0].media_type == kind
     finally:
         with desktop.app_context():
             db.engine.dispose()
@@ -199,6 +202,8 @@ assert not Path('/app/.env').exists()
                 art = browser.get(url + "/art/1", timeout=10)
                 assert art.ok and art.headers["Content-Type"] == "image/webp"
                 assert browser.get(url + "/analytics/stats", timeout=10).ok
+                for kind in ("sports", "music"):
+                    assert b"Live events" in browser.get(url + "/browse/" + kind, timeout=10).content
 
                 # Wait for the configured Docker-native probe as well as checking the HTTP endpoint.
                 for _ in range(30):

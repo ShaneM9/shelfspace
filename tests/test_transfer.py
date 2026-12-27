@@ -51,9 +51,9 @@ def profiles(tmp_path):
                 app.logger.removeHandler(handler)
 
 
-def submit(client, action, **fields):
+def submit(client, url, **fields):
     token = re.search(rb'name="csrf-token" content="([^"]+)"', client.get(TRANSFER).data)[1].decode()
-    return client.post(action, data={"csrf": token, **fields})
+    return client.post(url, data={"csrf": token, **fields})
 
 
 def export(app, client):
@@ -165,7 +165,7 @@ def test_complete_transfer(profiles, origin, destination, tmp_path, monkeypatch)
         assert manifest["source_version"] == VERSIONS[origin]
 
     ready = preview(target, receiver, archive)
-    assert ready.preview.counts == {"game": 1, "movie": 1, "tv": 1, "wishlist": 1, "lists": 1}
+    assert ready.preview.counts == {"game": 1, "movie": 1, "tv": 1, "sports": 0, "music": 0, "wishlist": 1, "lists": 1}
     assert ready.preview.artwork_count == 4
     assert b"Archive validated" in receiver.get(TRANSFER).data
     assert b"Previous collection" in receiver.get("/home").data
@@ -296,7 +296,7 @@ def test_archive_rejection_and_extensions(profiles, tmp_path):
     assert b"Preserve this" in receiver.get("/home").data
 
 
-@pytest.mark.parametrize("revision", ["0004", "0005"])
+@pytest.mark.parametrize("revision", ["0004", "0005", "0006", "0007", "0008", "0009"])
 def test_older_revisions_and_failed_migration(profiles, tmp_path, monkeypatch, revision):
     from shelfspace import transfer_data
 
@@ -308,7 +308,8 @@ def test_older_revisions_and_failed_migration(profiles, tmp_path, monkeypatch, r
         migrate_file(database, revision)
     with closing(sqlite3.connect(database)) as connection:
         connection.execute("INSERT INTO media_titles(id, media_type, title) VALUES (50,'game','Vintage game')")
-        connection.execute("INSERT INTO collection_items(id, title_id, ownership_status, progress) VALUES (60,50,'owned','In progress')")
+        connection.execute("INSERT INTO collection_items(id, title_id, ownership_status, progress) VALUES (60,50,'owned',?)",
+                           ("Playing" if revision >= "0006" else "In progress",))
         connection.commit()
 
     def old_manifest(manifest, source):

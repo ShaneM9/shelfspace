@@ -6,7 +6,8 @@ from itsdangerous import BadSignature, URLSafeTimedSerializer
 from sqlalchemy import select
 
 from . import preferences
-from .catalogue import COMMON, DETAILS, apply_metadata, field_values
+from .catalogue import COMMON, apply_metadata, detail_fields, extra_values, field_values
+from .config import CATEGORY_LABELS, COLLECTIONS
 from .images import cleanup, set_cover, store
 from .models import External, Item, Platform, Title, TitleArtwork, db, now
 from .provider_info import PROVIDERS
@@ -26,6 +27,14 @@ def signer(purpose):
     return URLSafeTimedSerializer(current_app.secret_key, salt=f"shelfspace-{purpose}")
 
 
+def source_kinds(kind):
+    return ("movie", "tv") if kind in CATEGORY_LABELS else (kind,)
+
+
+def mapping_scope(kind, source):
+    return f"{kind}:{source}" if kind != source else kind
+
+
 def details(kind, provider, identifier, prefs):
     adapter = service().adapter(kind, prefs, provider)
     metadata, artwork, source_url = adapter.details(kind, identifier, prefs["language"])
@@ -35,12 +44,12 @@ def details(kind, provider, identifier, prefs):
 
 def selection(token, kind):
     try:
-        chosen_kind, provider, identifier = signer("metadata-selection").loads(token, max_age=900)
-        if chosen_kind != kind or provider not in PROVIDERS:
+        chosen_kind, source, provider, identifier = signer("metadata-selection").loads(token, max_age=900)
+        if chosen_kind != kind or source not in source_kinds(kind) or provider not in PROVIDERS:
             raise ValueError
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", identifier):
             raise ValueError
-        return provider, identifier
+        return source, provider, identifier
     except (BadSignature, ValueError, TypeError) as exc:
         raise ValueError("Search again and select a result for this media type.") from exc
 
@@ -59,10 +68,11 @@ def thumb_url(kind, provider, url):
 
 @bp.get("/api/metadata/providers/<kind>")
 def provider_options(kind):
-    if kind not in DETAILS:
+    if kind not in COLLECTIONS:
         abort(404)
-    return {"providers": [{"id": key, "name": PROVIDERS[key].name}
-                          for key in service().available(kind, preferences())]}
+    prefs = preferences()
+    keys = dict.fromkeys(key for source in source_kinds(kind) for key in service().available(source, prefs))
+    return {"providers": [{"id": key, "name": PROVIDERS[key].name} for key in keys]}
 
 
 @bp.get("/api/metadata/search")
@@ -72,29 +82,45 @@ def provider_search():
     year = request.args.get("year", type=int)
     platform = request.args.get("platform", "")[:150]
     selector = request.args.get("provider", "preferred")
-    if kind not in DETAILS or not query:
+    if kind not in COLLECTIONS or not query:
         return {"error": "Enter a title and choose the media type."}, 400
     if selector not in {"preferred", "all", *PROVIDERS}:
         return {"error": "Choose an available metadata provider."}, 400
-    try:
-        platform_record = db.session.scalar(select(Platform).where(Platform.name == platform)) if platform else None
-        platform_id = (platform_record.mappings or {}).get("igdb") if platform_record else None
-        rows, errors = service().search(kind, query, year, platform, preferences(), platform_id, selector,
-                                        strict_platform=request.args.get('strict_platform') == 'yes')
+    prefs = preferences()
+    platform_record = db.session.scalar(select(Platform).where(Platform.name == platform)) if platform and kind == "game" else None
+    platform_id = (platform_record.mappings or {}).get("igdb") if platform_record else None
+    if kind != "game":
+        platform = ""
+    results, warnings = [], []
+    searched = False
+    for source in source_kinds(kind):
+        available = service().available(source, prefs)
+        if not available or selector not in ("preferred", "all", *available):
+            continue
+        try:
+            rows, errors = service().search(source, query, year, platform, prefs, platform_id, selector,
+                                            strict_platform=request.args.get("strict_platform") == "yes")
+        except ProviderError as exc:
+            warnings.append(str(exc))
+            continue
+        searched = True
+        warnings.extend(f"{PROVIDERS[key].name}: {value}" for key, value in errors.items())
         for row in rows:
             provider = row["provider"]
-            row["selection"] = signer("metadata-selection").dumps([kind, provider, str(row["id"])])
-            row["thumbnail"] = thumb_url(kind, provider, row.pop("thumb", None))
-        return {"results": rows, "warnings": [f"{PROVIDERS[key].name}: {value}" for key, value in errors.items()]}
-    except ProviderError as exc:
-        return {"error": str(exc)}, 502
+            row["type"] = source
+            row["selection"] = signer("metadata-selection").dumps([kind, source, provider, str(row["id"])])
+            row["thumbnail"] = thumb_url(source, provider, row.pop("thumb", None))
+            results.append(row)
+    if not searched:
+        return {"error": " ".join(warnings) or "Enable a compatible provider in Settings or save manually."}, 502
+    return {"results": results, "warnings": list(dict.fromkeys(warnings))}
 
 
 @bp.get("/api/metadata/thumbnail/<kind>/<token>")
 def provider_thumbnail(kind, token):
     try:
         signed_kind, provider, url = signer("provider-thumbnail").loads(token, max_age=900)
-        if kind not in DETAILS or kind != signed_kind:
+        if kind not in COLLECTIONS or kind != signed_kind:
             abort(404)
         adapter = service().adapter(kind, preferences(), provider)
         image = service().thumbnail(adapter, url)
@@ -104,13 +130,13 @@ def provider_thumbnail(kind, token):
 
 
 def fetch_selection(token, kind):
-    provider, identifier = selection(token, kind)
+    source, provider, identifier = selection(token, kind)
     prefs = preferences()
-    service().adapter(kind, prefs, provider)
-    mapping = matching_link(kind, provider, identifier)
+    service().adapter(source, prefs, provider)
+    mapping = matching_link(mapping_scope(kind, source), provider, identifier)
     if mapping:
         return {"title": db.session.get(Title, mapping.title_id), "new": False}
-    payload = details(kind, provider, identifier, prefs)
+    payload = details(source, provider, identifier, prefs)
     payload["title"] = Title(media_type=kind, title=payload["metadata"]["title"])
     payload["new"] = True
     return payload
@@ -168,7 +194,8 @@ def apply_download(payload, fields=None, refresh_art=False):
                 title.overrides.remove(override)
     mapping = payload.get("mapping")
     if mapping is None:
-        mapping = External(provider=provider, provider_id=identifier, media_type=payload["kind"], source_url=link)
+        mapping = External(provider=provider, provider_id=identifier, media_type=mapping_scope(title.media_type, payload["kind"]),
+                           source_url=link)
         title.external.append(mapping)
     if not is_new:
         mapping.refreshed_at = now()
@@ -200,12 +227,13 @@ def identity_for(item, prefs):
     if token:
         return selection(token, item.title.media_type)
     mapping_id = request.args.get("mapping", type=int)
-    supported = service().available(item.title.media_type, prefs)
+    sources = source_kinds(item.title.media_type)
     mapping = next((link for link in item.title.external
-                    if (mapping_id is None or mapping_id == link.id) and link.provider in supported), None)
+                    if (mapping_id is None or mapping_id == link.id) and link.source_kind in sources
+                    and link.provider in service().available(link.source_kind, prefs)), None)
     if not mapping:
         raise ValueError("Search for a title from an enabled provider first.")
-    return mapping.provider, mapping.provider_id
+    return mapping.source_kind, mapping.provider, mapping.provider_id
 
 
 @bp.route("/item/<int:item_id>/metadata", methods=["GET", "POST"])
@@ -220,15 +248,15 @@ def item_metadata(item_id):
             identity, incoming, artwork, link = signer("metadata-preview").loads(request.form.get("preview", ""), max_age=600)
             if identity[:2] != [item.id, title.id]:
                 raise ValueError("Open the metadata preview again.")
-            provider, identifier = identity[2:]
-            adapter = service().adapter(kind, prefs, provider)
-            mapping = matching_link(kind, provider, identifier)
+            source, provider, identifier = identity[2:]
+            adapter = service().adapter(source, prefs, provider)
+            mapping = matching_link(mapping_scope(kind, source), provider, identifier)
             if mapping and mapping.title_id != title.id:
                 raise ValueError("This provider title is already linked to another title in your collection.")
-            fields = set(request.form.getlist("field")) & (COMMON.keys() | DETAILS[kind][1].keys() | EXTRA_FIELDS.keys())
+            fields = set(request.form.getlist("field")) & (COMMON.keys() | detail_fields(kind).keys() | EXTRA_FIELDS.keys())
             if fields or request.form.get("artwork"):
                 payload = {"title": title, "metadata": incoming, "artwork": artwork, "source_url": link,
-                           "kind": kind, "identifier": identifier, "adapter": adapter, "prefs": prefs, "mapping": mapping}
+                           "kind": source, "identifier": identifier, "adapter": adapter, "prefs": prefs, "mapping": mapping}
                 with db.session.no_autoflush:
                     apply_download(payload, fields, bool(request.form.get("artwork")))
                 db.session.commit()
@@ -236,21 +264,20 @@ def item_metadata(item_id):
                 flash("Metadata updated.")
             return redirect(item_url(item))
 
-        provider, identifier = identity_for(item, prefs)
-        payload = details(kind, provider, identifier, prefs)
+        source, provider, identifier = identity_for(item, prefs)
+        payload = details(source, provider, identifier, prefs)
         current = field_values(title)
-        detail = getattr(title, kind)
-        current.update({field: getattr(detail, field, None) for field in EXTRA_FIELDS})
-        mapping = matching_link(kind, provider, identifier)
+        current.update(extra_values(title))
+        mapping = matching_link(mapping_scope(kind, source), provider, identifier)
         if mapping and mapping.title_id == title.id:
             current["external_ids"] = mapping.identifiers
         override_fields = {over.field for over in title.overrides}
-        human_fields = COMMON | DETAILS[kind][1] | {field: (label, "") for field, label in EXTRA_FIELDS.items()}
+        human_fields = COMMON | detail_fields(kind) | {field: (label, "") for field, label in EXTRA_FIELDS.items()}
         proposed = [(field, human_fields[field][0], current.get(field), value, field in override_fields)
                     for field, value in payload["metadata"].items()
                     if field in human_fields and value not in (None, "", [], {})
                     and str(value) != str(current.get(field) or "")]
-        preview = signer("metadata-preview").dumps([[item.id, title.id, provider, identifier], payload["metadata"],
+        preview = signer("metadata-preview").dumps([[item.id, title.id, source, provider, identifier], payload["metadata"],
                                                      payload["artwork"], payload["source_url"]])
         return render_template("metadata.html", item=item, proposed=proposed, preview=preview,
                                provider=PROVIDERS[provider], has_artwork=any(payload["artwork"].values()))
@@ -267,17 +294,17 @@ def provider_artwork(item_id):
     kind = item.title.media_type
     try:
         if request.method == "GET":
-            provider, identifier = identity_for(item, prefs)
-            adapter = service().adapter(kind, prefs, provider)
-            choices = service().artwork(adapter, kind, identifier, prefs["language"])
+            source, provider, identifier = identity_for(item, prefs)
+            adapter = service().adapter(source, prefs, provider)
+            choices = service().artwork(adapter, source, identifier, prefs["language"])
             for choice in choices:
-                choice["token"] = signer("artwork-choice").dumps([item.id, kind, provider, choice])
-                choice["thumbnail"] = thumb_url(kind, provider, choice.get("thumb"))
+                choice["token"] = signer("artwork-choice").dumps([item.id, kind, source, provider, choice])
+                choice["thumbnail"] = thumb_url(source, provider, choice.get("thumb"))
             return render_template("provider_artwork.html", item=item, choices=choices, provider=PROVIDERS[provider])
-        target, media_type, provider, choice = signer("artwork-choice").loads(request.form.get("image", ""), max_age=900)
+        target, media_type, source, provider, choice = signer("artwork-choice").loads(request.form.get("image", ""), max_age=900)
         if target != item_id or media_type != kind or not image_url_allowed(choice["url"]):
             raise ValueError("Select an artwork result for this item.")
-        adapter = service().adapter(kind, prefs, provider)
+        adapter = service().adapter(source, prefs, provider)
         image = service().download(adapter, choice["url"])
         credit = artwork_credit(provider, choice.get("source"), choice)
         role = choice["role"]

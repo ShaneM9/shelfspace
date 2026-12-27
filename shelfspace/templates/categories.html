@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% block title %}{{ category_labels[kind] }} · Shelfspace{% endblock %}
+{% block content %}
+<div class="page-heading"><div><a class="crumb" href="{{ url_for('main.landing',kind=kind) }}">← {{ types[kind] }}</a>
+<h1>{{ category_labels[kind] }}</h1></div></div>
+<div class="category-manager">
+<form method="post" class="inline-form">
+  {{ ui.csrf() }}<input type="hidden" name="action" value="create">
+  <label>{{ 'New artist' if kind=='music' else 'New sport or event' }}<input name="name" required maxlength="100" value="{{ request.form.name if request.form.action=='create' else '' }}"></label>
+  <button class="button">Create</button>
+</form>
+<p class="muted">Assign one or more categories when adding or editing an item. Removing a category keeps every item, its artwork and its lists.</p>
+{% for row in rows %}
+<div class="category-row">
+  <form method="post" class="inline-form">
+    {{ ui.csrf() }}<input type="hidden" name="id" value="{{ row.id }}">
+    <input name="name" aria-label="Name for {{ row.name }}" value="{{ row.name }}" maxlength="100" required>
+    <button class="button secondary" name="action" value="rename">Rename</button>
+  </form>
+  <form method="post" class="actions">
+    {{ ui.csrf() }}<input type="hidden" name="id" value="{{ row.id }}">
+    {% for direction,arrow,disabled in [('up','↑',loop.first),('down','↓',loop.last)] %}
+    <button class="button secondary" name="action" value="{{ direction }}" aria-label="Move {{ row.name }} {{ direction }}" {{ 'disabled' if disabled }}>{{ arrow }}</button>
+    {% endfor %}
+  </form>
+  <form method="post" data-confirm="Delete the category “{{ row.name }}”? All items will be kept.">
+    {{ ui.csrf() }}<input type="hidden" name="id" value="{{ row.id }}">
+    <button class="quiet" name="action" value="delete" aria-label="Delete category {{ row.name }}">{{ ui.icon('trash') }}</button>
+  </form>
+</div>
+{% endfor %}
+</div>
+{% endblock %}

@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% import "_components.html" as ui with context %}
-{% set heading = console_name or favourites_heading or (custom_list.name if custom_list else 'Movies & TV' if kind == 'screen' else 'In Progress' if kind=='progress' else 'Your Library' if kind=='all' else 'TV Shows' if kind=='tv' else types[kind]) %}
+{% set heading = category_name or console_name or favourites_heading or (custom_list.name if custom_list else 'Movies & TV' if kind == 'screen' else 'In Progress' if kind=='progress' else 'Your Library' if kind=='all' else 'TV Shows' if kind=='tv' else types[kind]) %}
 {% block title %}{{ heading }} · Shelfspace{% endblock %}
 {% block content %}
 <div class="page-heading">
   <div><a class="crumb" href="{{ url_for('main.home') }}">← Home</a>
   {% if status == 'wishlist' %}<a class="crumb" href="{{ url_for('main.wishlist') }}"> / Wishlist</a>{% endif %}
   {% if custom_list or favourites_heading %}<a class="crumb" href="{{ url_for('main.lists') }}"> / My Lists</a>{% endif %}
-  {% if status=='owned' and kind in ['movie','game','tv'] %}<a class="crumb" href="{{ url_for('main.landing',kind=kind) }}"> / {{ 'TV Shows' if kind=='tv' else types[kind] }}</a>{% endif %}
-  <h1>{{ heading }}</h1>{% if custom_list and custom_list.description %}<p>{{ custom_list.description }}</p>{% endif %}</div>
+  {% if status=='owned' and kind in collections %}<a class="crumb" href="{{ url_for('main.landing',kind=kind) }}"> / {{ 'TV Shows' if kind=='tv' else types[kind] }}</a>{% endif %}
+  <h1{% if category_name %} class="category-title"{% endif %}>{{ heading }}</h1>{% if custom_list and custom_list.description %}<p>{{ custom_list.description }}</p>{% endif %}</div>
   {% if custom_list %}<a class="button secondary" href="{{ url_for('main.list_edit',list_id=custom_list.id) }}" data-modal>Edit list</a>
-  {% elif not favourites_heading and kind!='progress' %}<a class="button" href="{{ url_for('main.add_item',kind='movie' if kind in ('screen','all') else kind,status=status,platform_id=console_id or none) }}" data-modal>＋ Add item</a>{% endif %}
+  {% elif not favourites_heading and kind!='progress' %}<a class="button" href="{{ url_for('main.add_item',kind='movie' if kind in ('screen','all') else kind,status=status,platform_id=console_id or none,category_id=category_id or none) }}" data-modal>＋ Add item</a>{% endif %}
 </div>
 {% if kind in ['screen','movie','tv'] %}
 <nav class="segmented" aria-label="Media type">{% for key in ['screen','movie','tv'] %}<a href="{{ url_for('main.collection',kind=key,status=status) }}" {{ 'aria-current=page' if key == kind }}>{{ types[key] }}</a>{% endfor %}</nav>
@@ -36,17 +36,17 @@
     <label>Format<select name="format"><option value="">All formats</option>{% for row in formats %}<option value="{{ row.id }}" {{ 'selected' if request.args.get('format') == row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
     <label>Genre<select name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.id }}" {{ 'selected' if request.args.get('genre') == genre.id|string }}>{{ genre.name }}</option>{% endfor %}</select></label>
     <label>Release year<input name="year" type="number" value="{{ request.args.get('year','') }}"></label>
-    {% if status != "wishlist" %}<label>Watch or play status<select name="consumption"><option value="">Any status</option>
-    <option value="active" {{ 'selected' if consumption=='active' }}>In progress</option>
+    {% if status != "wishlist" %}<label>{{ ui.status_label(status_kind) }}<select name="consumption"><option value="">Any status</option>
+    <option value="active" {{ 'selected' if consumption=='active' }}>{{ {'music':'Listening','sports':'Watching'}.get(status_kind, 'In progress') }}</option>
     <option value="unknown" {{ 'selected' if consumption=='unknown' }}>Unspecified</option>
-    {% for option in status_options if option!='In Progress' %}<option {{ 'selected' if consumption==option }}>{{ option }}</option>{% endfor %}
+    {% for option in status_options if option!='In Progress' and not (status_kind in category_labels and option in ('Listening','Watching')) %}<option {{ 'selected' if consumption==option }}>{{ option }}</option>{% endfor %}
     </select></label>{% endif %}
     <label class="check"><input type="checkbox" name="favourite" value="yes" {{ 'checked' if request.args.get('favourite') }}>Favourites only</label>
   </div></details>
   <details class="toolbar-details"><summary>View options</summary><div>
     <label>Layout<select name="view"><option value="shelf">Shelf</option><option value="grid" {{ 'selected' if view=='grid' }}>Compact grid</option></select></label>
     <label>Cover size<select name="size">{% for key in ['small','medium','large'] %}<option value="{{ key }}" {{ 'selected' if key==size }}>{{ key|capitalize }}</option>{% endfor %}</select></label>
-    {% if kind in ['screen','movie','tv'] %}<label>Group by<select name="group"><option value="">None</option><option value="format" {{ 'selected' if grouped_format }}>Format</option></select></label>{% endif %}
+    {% if kind in ['screen','movie','tv','sports','music'] %}<label>Group by<select name="group"><option value="">None</option><option value="format" {{ 'selected' if grouped_format }}>Format</option></select></label>{% endif %}
   </div></details>
   <button class="button secondary">Apply</button>
   <a class="quiet" href="{{ url_for('main.home') }}">Home</a>

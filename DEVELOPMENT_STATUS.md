@@ -4,12 +4,12 @@ The shared product version is defined in [version.py](shelfspace/version.py). Th
 
 ## Metadata provider revision
 
-The local-first collection, launcher, virtual shelves, artwork storage, wishlist and lists remain in place. Searches can use a preferred provider, pick an enabled provider or query all enabled providers. Provider metadata was introduced in schema `0005`. The current schema is `0009`. Metadata fields and artwork carry source provenance, with attribution in JSON and CSV exports and portable backups. Archives from schema `0004` are validated against that schema and upgraded in staging before restore.
+The local-first collection, launcher, virtual shelves, artwork storage, wishlist and lists remain in place. Searches can use a preferred provider, pick an enabled provider or query all enabled providers. Provider metadata was introduced in schema `0005`. The Stage 5F schema is `0010`. Sports and Music share the existing movie and TV provider orders and support user-defined categories. Metadata fields and artwork carry source provenance, with attribution in JSON and CSV exports and portable backups. Archives from schema `0004` are validated against that schema and upgraded in staging before restore.
 
 | Provider | Status |
 | --- | --- |
 | TVmaze | Implemented and enabled by default for TV. Live search, details, poster listing and image download/decoding verified. |
-| Wikidata | Implemented and enabled for all three media types. Live film search and structured details verified. Commons licensing and selection are covered by mocked tests. |
+| Wikidata | Implemented and enabled for game, movie and TV catalogues. Live film search and structured details verified. Commons licensing and selection are covered by mocked tests. |
 | Libretro | Implemented for regional title metadata on supported retro platforms. Live NES catalogue download, local search and refresh verified. The separate cache supports conditional requests. Artwork is unavailable pending documented license and hosting permission. |
 | LaunchBox | Disabled pending permission. The provider is listed with its status and makes no requests. The archive workflow is pending permission. |
 | IGDB and TMDB | Retained as opt-in providers with personal Keyring credentials. The test suite uses mocked responses. |

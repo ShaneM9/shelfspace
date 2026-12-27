@@ -92,7 +92,7 @@ Compose reads the following values from `.env`. The production launcher reads th
 | `SHELFSPACE_SESSION_HOURS` | Absolute session lifetime, 1–24 hours, default 8. Sign in again if the session expires between preview and confirmation. |
 | `SHELFSPACE_LOG_LEVEL` | `INFO`, `WARNING` or `ERROR`. |
 | Owner session-signing key | Generated during `init` and persisted in `security.sqlite3`. Back up securely. `reset-password` rotates it. |
-| Provider credentials | Optional `SHELFSPACE_IGDB_CLIENT_ID`, `SHELFSPACE_IGDB_CLIENT_SECRET`, and `SHELFSPACE_TMDB_TOKEN`. Prefer the corresponding `_FILE` variables pointing to read-only secret mounts. Provide these through a private Compose override or direct environment configuration. |
+| Provider credentials | Optional `SHELFSPACE_IGDB_CLIENT_ID`, `SHELFSPACE_IGDB_CLIENT_SECRET`, and `SHELFSPACE_TMDB_TOKEN`. Prefer the corresponding `_FILE` variables pointing to read-only secret mounts. Compose forwards all six variables from the deployment environment or private .env. A non-empty file path takes precedence over the direct value. Mount each file read-only inside the container using a private override and set the corresponding _FILE to its container path. Keep .env private and out of version control. |
 
 Transfer retains its checksum, expansion, image, SQLite and free-space limits. Upstream servers may buffer body bytes before authentication. Apply bounded request size and timeouts at the proxy, cap concurrent uploads and keep the backend on trusted networks. Waitress spools to the profile volume. Plan free space for large archives, staging and previous collection backups. Prepared archives expire, but recovery ZIPs are retained for deliberate backup management.
 

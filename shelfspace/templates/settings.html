@@ -76,7 +76,7 @@
 <form method="post" action="{{ url_for('main.provider_order') }}">
 {{ ui.csrf() }}
 <details data-provider-panel="preference-order"><summary>Provider preference order</summary>
-<p class="muted">Lower numbers are searched first in Preferred mode.</p>
+<p class="muted">Lower numbers are searched first in Preferred mode. Sports and Music use both the Movies and TV orders.</p>
 <div class="form-grid">
 {% for kind, provider_keys in orders.items() %}
 <fieldset><legend>{{ types[kind] }}</legend>

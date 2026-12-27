@@ -12,13 +12,13 @@ from urllib.parse import urlsplit
 from sqlalchemy import Boolean, Date, DateTime, Float, Integer, JSON, String
 
 from .analytics_fun import ACHIEVEMENTS, PREFIX
-from .backups import ASSET_PATH, migrate_file, schema_head
+from .backups import ASSET_PATH, SUPPORTED_SCHEMAS, migrate_file, schema_head
 from .catalogue import SORTS
-from .config import ROLES
+from .config import CATEGORY_LABELS, COLLECTIONS, ROLES
 from .models import db as models
 from .provider_info import DEFAULT_ORDERS
 
-SCHEMAS = ("0004", "0005", "0006", "0007", "0008", "0009")
+SCHEMAS = SUPPORTED_SCHEMAS
 MIB = 1024 ** 2
 DATABASE_LIMIT = 512 * MIB
 ART_LIMIT = 20 * MIB
@@ -31,7 +31,7 @@ BOOLEAN_PREFS = frozenset("""
 CHOICES = {
     "progress_indicators": {"both", "status", "bar", "hidden"},
     "blade_artwork": {"collage", "static", "minimal"},
-    "startup": {"home", "game", "movie", "tv", "wishlist", "lists"},
+    "startup": {"home", *COLLECTIONS, "wishlist", "lists"},
     "sort": SORTS,
     "view": {"shelf", "grid"},
     "cover_size": {"small", "medium", "large"},
@@ -121,8 +121,24 @@ def check_schema(db, expected_revision, scratch):
         raise TransferError("The collection database does not match the expected Shelfspace schema.")
     check_integrity(db, expected_revision)
     check_values(db)
-    if db.execute("SELECT 1 FROM media_titles WHERE media_type NOT IN ('game','movie','tv') LIMIT 1").fetchone():
+    if db.execute("SELECT 1 FROM media_titles WHERE media_type NOT IN ('game','movie','tv','sports','music') LIMIT 1").fetchone():
         raise TransferError("The collection has an unsupported media category.")
+    if expected_revision >= "0010":
+        from .categories import category_name
+        for kind, name, key in db.execute("SELECT media_type, name, name_key FROM collection_categories"):
+            if kind not in CATEGORY_LABELS or category_name(name) != (name, key):
+                raise TransferError("Invalid collection category.")
+        if db.execute("""SELECT 1 FROM item_categories m JOIN collection_categories c ON c.id=m.category_id
+                          JOIN collection_items i ON i.id=m.item_id JOIN media_titles t ON t.id=i.title_id
+                          WHERE t.media_type<>c.media_type LIMIT 1""").fetchone():
+            raise TransferError("A category belongs to a different collection.")
+        if db.execute("""SELECT 1 FROM external_metadata e JOIN media_titles t ON t.id=e.title_id
+                          WHERE (t.media_type IN ('sports','music')
+                                 AND e.media_type NOT IN (t.media_type||':movie', t.media_type||':tv'))
+                             OR (t.media_type NOT IN ('sports','music') AND e.media_type LIKE '%:%') LIMIT 1""").fetchone():
+            raise TransferError("A provider link belongs to a different collection.")
+        if db.execute("""SELECT 1 FROM custom_lists WHERE origin_kind NOT IN ('sports','music') LIMIT 1""").fetchone():
+            raise TransferError("Invalid list collection.")
     if db.execute("SELECT 1 FROM collection_items WHERE ownership_status NOT IN ('owned','wishlist') LIMIT 1").fetchone():
         raise TransferError("The collection has an unsupported ownership status.")
 
@@ -318,7 +334,7 @@ def inspect_collection(path, revision, scratch):
             raise TransferError("The archive contains invalid preferences or non-portable settings.")
         if db.execute(f"SELECT 1 FROM artwork_assets WHERE id NOT IN ({art_references(db)} EXCEPT SELECT NULL) LIMIT 1").fetchone():
             raise TransferError("The archive contains unreferenced artwork.")
-        counts = {"game": 0, "movie": 0, "tv": 0}
+        counts = dict.fromkeys(COLLECTIONS, 0)
         counts.update(db.execute("""SELECT media_type, COUNT(*) FROM collection_items JOIN media_titles
                                     ON media_titles.id=collection_items.title_id
                                     WHERE ownership_status='owned' GROUP BY media_type"""))

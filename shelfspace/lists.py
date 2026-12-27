@@ -2,10 +2,10 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from sqlalchemy import func, select
 
 from . import preferences
-from .config import FAVOURITES
+from .config import CATEGORY_LABELS, FAVOURITES
 from .images import cleanup, store
-from .models import CustomList, Item, Membership, db, now
-from .routes import all_rows, bp, display_shelf, get, item_url, locked
+from .models import CustomList, Item, Membership, Title, db, now
+from .routes import bp, display_shelf, get, item_url, list_cards, locked
 
 
 def named_list(name):
@@ -17,9 +17,15 @@ def named_list(name):
 
 
 @bp.get("/lists")
-def lists():
-    return render_template("lists.html", lists=all_rows(CustomList, CustomList.position, CustomList.name),
-                           favourites=FAVOURITES)
+@bp.get("/browse/<any(sports,music):kind>/lists")
+def lists(kind=None):
+    query = select(CustomList)
+    if kind:
+        matching = select(Membership.list_id).join(Item).join(Title).where(Title.media_type == kind)
+        query = query.where((CustomList.origin_kind == kind) | CustomList.id.in_(matching))
+    rows = list_cards(query.order_by(CustomList.position, CustomList.name))
+    return render_template("lists.html", lists=rows, section=kind,
+                           favourites={kind: FAVOURITES[kind]} if kind else FAVOURITES)
 
 
 @bp.get("/lists/favourites/<kind>")
@@ -46,6 +52,8 @@ def list_edit(list_id=None):
         new = named_list(name)
         if record is None:
             record = new
+            if request.form.get("origin_kind") in CATEGORY_LABELS:
+                record.origin_kind = request.form["origin_kind"]
             db.session.add(record)
         else:
             record.name = new.name
@@ -83,14 +91,16 @@ def list_edit(list_id=None):
 def list_action(list_id, action):
     record = get(CustomList, list_id)
     if action == "delete":
+        origin = record.origin_kind
         db.session.delete(record)
         db.session.commit()
         cleanup()
         flash("List deleted.")
-        return redirect(url_for("main.lists"))
+        return redirect(url_for("main.lists", kind=origin))
     if action != "duplicate":
         abort(404)
     copy = named_list(f"{record.name} (copy)")
+    copy.origin_kind = record.origin_kind
     copy.description = record.description
     copy.cover = record.cover
     db.session.add(copy)

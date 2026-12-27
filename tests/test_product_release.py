@@ -25,7 +25,8 @@ def test_product_version_guard(monkeypatch):
 
 
 @pytest.mark.parametrize("version", ["1.4.0", "1.4.0-beta.2"])
-def test_release_round_trip(tmp_path, monkeypatch, version):
+@pytest.mark.parametrize("schema", ["0009", "0010"])
+def test_release_round_trip(tmp_path, monkeypatch, version, schema):
     # Exercise the actual packager and both consumers with one synthetic publication.
     monkeypatch.setitem(release.versions["product_version"].__globals__, "PRODUCT_VERSION", version)
     for edition in ("server", "desktop"):
@@ -39,7 +40,7 @@ def test_release_round_trip(tmp_path, monkeypatch, version):
     (tmp_path / desktop_asset(version)).write_bytes(b"MZfixture")
     for name in (SERVER_PROVENANCE, DESKTOP_PROVENANCE):
         (tmp_path / name).write_bytes(encoded({"dsseEnvelope": {}, "verificationMaterial": {}}))
-    release.assemble(tmp_path, releases.source.repo, meta["revision"], meta["digest"], "0009", tag)
+    release.assemble(tmp_path, releases.source.repo, meta["revision"], meta["digest"], schema, tag)
     manifest = json.loads((tmp_path / "release.json").read_bytes())
     assert manifest["image"] == releases.source.image + "@" + meta["digest"]
     with ZipFile(tmp_path / server_asset(version)) as package:
@@ -47,6 +48,10 @@ def test_release_round_trip(tmp_path, monkeypatch, version):
         for name in ("compose.yaml", ".env.example"):
             text = package.read(name).decode()
             assert manifest["image"] in text and "shelfspace-se:local" not in text
+            for key in ("SHELFSPACE_TMDB_TOKEN", "SHELFSPACE_IGDB_CLIENT_ID", "SHELFSPACE_IGDB_CLIENT_SECRET"):
+                for variable in (key, key + "_FILE"):
+                    expected = f"{variable}=" if name == ".env.example" else f"      {variable}: ${{{variable}:-}}"
+                    assert expected in text.splitlines()
     lines = (tmp_path / "SHA256SUMS.txt").read_text().splitlines()
     assert len(lines) == 6
     for line in lines:
@@ -70,7 +75,8 @@ def test_release_round_trip(tmp_path, monkeypatch, version):
                     assert result.image == manifest["image"]
         assert releases.catalog.check(version, "beta", "0009", edition=edition) == (None, None)
     assert releases.catalog.exact(version).tag == tag
-    assert releases.catalog.check("1.0.0", "beta", "0010")[0] is None
+    assert releases.catalog.check("1.0.0", "beta", schema)[0].version == version
+    assert releases.catalog.check("1.0.0", "beta", f"{int(schema)+1:04}")[0] is None
     original = record["assets"]
     for name, edition in [(ASSET, "server"), (server_asset(version), "server"),
                           (desktop_asset(version), "desktop"), (DESKTOP_PROVENANCE, "desktop")]:
