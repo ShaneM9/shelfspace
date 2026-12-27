@@ -2,6 +2,8 @@
 
 Catalogue games, movies, TV shows, sports and music releases, including multiple editions and individual seasons. Browse shelves, track progress, build lists and explore your collection with analytics. Manual entry and local search work offline. Metadata lookups and update checks use the network.
 
+Use the optional [Jellyfin integration](JELLYFIN.md) to find digital copies, review matches and inspect television coverage. Playback remains a future stage.
+
 ## Choose an edition
 
 | | Desktop Edition | Server Edition |
@@ -57,7 +59,7 @@ TVmaze searches television and Wikidata searches games, films and TV without an 
 
 In Desktop Edition on Windows, your collection, settings and artwork live in `%LOCALAPPDATA%\Shelfspace`. On Linux and macOS, the default is `$XDG_DATA_HOME/Shelfspace` when set, or `~/.local/share/Shelfspace`. Set `SHELFSPACE_DATA_DIR` before launch to use a different folder. Desktop provider credentials use the operating system credential store. For Server, see [complete backup and recovery](SERVER_EDITION.md#complete-backup-and-recovery).
 
-Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0010`. Libretro indexes can be downloaded again separately.
+Use **Settings → Backup and restore** to create a portable ZIP. Before restoring, Shelfspace saves a copy of your current collection in the data directory's `backups` folder. Backups include collection data and referenced artwork and omit credentials. This beta restores archives from schema revisions `0004` through `0011`. Libretro indexes can be downloaded again separately.
 
 ## 🧪 Beta status and roadmap
 

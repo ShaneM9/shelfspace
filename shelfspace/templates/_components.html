@@ -52,11 +52,22 @@
 </nav>
 {% endmacro %}
 
+{% macro availability(id) -%}
+{% if badges and id in badges %}
+{% set state = badges[id] %}
+{% set caption = ('Cached · ' if digital_stale else '') ~ digital_labels[state] %}
+<span class="digital-badge jf-{{ state }}{{ ' jf-stale' if digital_stale }}" role="img" aria-label="{{ caption }}" title="{{ caption }}">
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8"/></svg>
+{{ 'Cached' if digital_stale else {'review':'Review','missing':'Missing','unknown':'Linked','partial':'Partial','available':'Digital'}[state] }}</span>
+{% endif %}
+{%- endmacro %}
+
 {% macro case(record, show_ownership=false, show_progress=false) %}
-<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if record.wish_season %}, {{ record.wish_season }}{% endif %}{% if record.edition %}, {{ record.edition }}{% endif %}">
+<a class="case" href="{{ url_for('main.item',item_id=record.id) }}" data-modal data-browse-item="{{ record.id }}" aria-label="{{ record.title.title }}{% if badges and record.id in badges %}, {{ 'Cached · ' if digital_stale }}{{ digital_labels[badges[record.id]] }}{% endif %}{% if record.wish_season %}, {{ record.wish_season }}{% endif %}{% if record.edition %}, {{ record.edition }}{% endif %}">
   <span class="case-cover tone-{{ record.title.media_type }} hue-{{ record.title_id % 6 }}">
   {% if record.preview %}<img src="{{ url_for('main.artwork',asset_id=record.preview.id) }}" loading="lazy" decoding="async" alt="">
   {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong>{% if record.title.release_year %}<small>{{ record.title.release_year }}</small>{% endif %}</span>{% endif %}
+  {{ availability(record.id) }}
   {% if show_ownership and record.ownership_status == 'wishlist' %}<span class="case-status">Wishlist</span>{% endif %}
   </span>
   {% if prefs.labels or show_progress %}<span class="case-title">{{ record.title.title }}</span>{% endif %}
@@ -158,17 +169,10 @@
 {% endif %}
 {% endmacro %}
 
-{% macro play(record, number=none, episode=none) %}
-{% if record.title.media_type in ('movie','tv') and record.ownership_status=='owned' %}
-<button class="play" type="button" data-play="{{ record.id }}"{% if number is not none %} data-season="{{ number }}" data-episode="{{ episode }}"{% endif %} aria-label="Play {{ record.title.title }}{% if episode %}, episode {{ episode }}{% endif %}" aria-description="Playback coming soon" title="Playback coming soon">{{ icon('play') }}</button>
-{% endif %}
-{% endmacro %}
-
 {% macro poster(record) %}
 <div class="case-cover poster tone-{{ record.title.media_type }}" style="--poster-ratio:{{ record.native_artwork_ratio(prefs) or record.ratio }}">
 {% if record.front %}<img src="{{ url_for('main.artwork',asset_id=record.front.id) }}" alt="{{ record.title.title }} cover">
 {% else %}<span class="case-placeholder">{{ icon(record.title.media_type) }}<strong>{{ record.title.title }}</strong></span>{% endif %}
-{{ play(record) }}
 </div>
 {% endmacro %}
 

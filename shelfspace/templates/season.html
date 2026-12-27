@@ -27,7 +27,6 @@
       <span class="case-placeholder">{{ ui.icon('tv') }}</span>
       {% if item.preview %}<img src="{{ url_for('main.artwork',asset_id=item.preview.id) }}" alt="" loading="lazy">{% endif %}
       {% if episode.image %}<img class="provider-still" src="{{ episode.image }}" alt="" loading="lazy">{% endif %}
-      {{ ui.play(item,card.number,number) }}
     </div>
     <div><h2>Episode {{ '%02d'|format(number) }}{% if episode.title %} · {{ episode.title }}{% endif %}</h2>
       {% if episode.summary %}<p>{{ episode.summary }}</p>{% endif %}

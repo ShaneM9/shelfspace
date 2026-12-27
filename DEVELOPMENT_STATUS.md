@@ -2,6 +2,10 @@
 
 The shared product version is defined in [version.py](shelfspace/version.py). The [README roadmap](README.md#-beta-status-and-roadmap) lists proposed follow-up work.
 
+## Stage 6A
+
+Optional [Jellyfin discovery](JELLYFIN.md) uses schema `0011` in both editions. Availability and matching are local. Playback and watch-state sync remain outside this stage.
+
 ## Metadata provider revision
 
 The local-first collection, launcher, virtual shelves, artwork storage, wishlist and lists remain in place. Searches can use a preferred provider, pick an enabled provider or query all enabled providers. Provider metadata was introduced in schema `0005`. The Stage 5F schema is `0010`. Sports and Music share the existing movie and TV provider orders and support user-defined categories. Metadata fields and artwork carry source provenance, with attribution in JSON and CSV exports and portable backups. Archives from schema `0004` are validated against that schema and upgraded in staging before restore.

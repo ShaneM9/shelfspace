@@ -29,6 +29,7 @@ htmlcov/
 /.agents/
 /.aws/
 credentials*.json
+jellyfin-*.token
 secrets.*
 
 # Local Shelfspace data, exports and provider catalogues

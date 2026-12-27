@@ -31,8 +31,11 @@
   </div>
   <input type="hidden" name="letter" value="{{ letter }}">
   <label>Sort<select name="sort">{% if custom_list %}<option value="custom">List order</option>{% endif %}{% for key,label in sorts.items() if status!='wishlist' or key not in ('progress','started','completed') %}<option value="{{ key }}" {{ 'selected' if key == sort }}>{{ label }}</option>{% endfor %}</select></label>
-  <details class="toolbar-details" {% if consumption or request.args.get("filters") %}open{% endif %}><summary>Filters</summary><div>
+  <details class="toolbar-details" {% if consumption or request.args.get("digital") or request.args.get("filters") %}open{% endif %}><summary>Filters</summary><div>
     {% if kind == 'game' and not console_name %}<label>Platform<select name="platform"><option value="">All platforms</option>{% for platform in platforms %}<option value="{{ platform.id }}" {{ 'selected' if request.args.get('platform') == platform.id|string }}>{{ platform.name }}</option>{% endfor %}</select></label>{% endif %}
+    {% if jf and status_kind != 'game' %}<label>Digital Library<select name="digital"><option value="">Any availability</option>
+    {% for key,label in digital_labels.items() %}<option value="{{ key }}" {{ 'selected' if request.args.get('digital')==key }}>{{ label }}</option>{% endfor %}
+    </select></label>{% endif %}
     <label>Format<select name="format"><option value="">All formats</option>{% for row in formats %}<option value="{{ row.id }}" {{ 'selected' if request.args.get('format') == row.id|string }}>{{ row.name }}</option>{% endfor %}</select></label>
     <label>Genre<select name="genre"><option value="">All genres</option>{% for genre in genres %}<option value="{{ genre.id }}" {{ 'selected' if request.args.get('genre') == genre.id|string }}>{{ genre.name }}</option>{% endfor %}</select></label>
     <label>Release year<input name="year" type="number" value="{{ request.args.get('year','') }}"></label>

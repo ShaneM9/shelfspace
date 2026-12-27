@@ -104,11 +104,6 @@ document.addEventListener("keydown", event => {
 });
 document.addEventListener("click", event => {
   if (!event.target.closest("#library-nav, .menu-toggle") && matchMedia("(max-width: 900px)").matches) setNavigation(false);
-  const play = event.target.closest("button[data-play]");
-  if (play) {
-    const { play: item, season, episode } = play.dataset;
-    play.dispatchEvent(new CustomEvent("shelfspace:play", { bubbles: true, detail: { item, season, episode } }));
-  }
   if (event.target.closest("[data-manage-lists]")) document.querySelector("#manage-lists").open = true;
   if (event.target.closest("[data-add-season]")) document.querySelector(".season-dialog").showModal();
   const season = event.target.closest("[data-quick-season]");

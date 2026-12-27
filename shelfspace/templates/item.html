@@ -30,6 +30,7 @@
     </header>
     <aside>{{ ui.poster(item) }}{{ ui.progress(item, progress_options) }}</aside>
     <div class="title-copy">
+      {% include "_digital.html" %}
       <p class="description">{{ title.description or 'No overview available.' }}</p>
       <table>
         {% set labels = {'production':'Studio' if kind=='movie' else 'Studio / network','seasons':'Seasons','status':'Series status'} %}

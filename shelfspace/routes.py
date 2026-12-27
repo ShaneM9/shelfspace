@@ -131,7 +131,7 @@ def home():
     sample_lists = list_cards(select(CustomList).order_by(
         CustomList.updated_at.desc(), CustomList.id.desc()).limit(7))
     return render_template("home.html", blades=blades, recent=recent, in_progress=in_progress,
-                           wishlist_count=wishlist_count, sample_lists=sample_lists, **discovery())
+                           wishlist_count=wishlist_count, sample_lists=sample_lists, **discovery(extra=recent + in_progress))
 
 
 @bp.get("/<any(sports,music):feature>")
@@ -139,7 +139,8 @@ def collection_shortcut(feature):
     return landing(feature)
 
 
-def discovery(kind=None):
+def discovery(kind=None, extra=()):
+    from .jellyfin import presentation
     """Count distinct visible titles, so duplicate editions do not skew the genre picker."""
     from .analytics import title_backdrop
 
@@ -168,7 +169,8 @@ def discovery(kind=None):
         progress.label("percent"))
         .join(Title)).where(*scope, eligible)
         .order_by(func.coalesce(Item.progress_updated_at, Item.updated_at).desc(), Item.id.desc()).limit(12)).all()
-    return dict(recommendation=recommendation, categories=categories, watching=watching, discover_kind=kind)
+    return dict(recommendation=recommendation, categories=categories, watching=watching, discover_kind=kind,
+                **presentation([*extra, *watching, *([recommendation] if recommendation else [])]))
 
 
 def category_tiles(owned, recommendation, backdrop):
@@ -321,6 +323,8 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
             query = query.where(Title.media_type.in_(("movie", "tv")))
         elif kind != "all":
             query = query.where(Title.media_type == kind)
+    from .jellyfin import filter_shelf, presentation
+    query = filter_shelf(query, request.args.get("digital"))
     from .analytics import MEDIA_RANKINGS
 
     ranking = request.args.get("ranking", "")
@@ -408,7 +412,7 @@ def display_shelf(status=None, kind=None, custom_list=None, favourites_kind=None
 
     next_offset = offset + len(items)
     return render_template("_shelf_batch.html" if fragment else "shelf.html", kind=kind, status=status,
-                           category_id=category_id, category_name=category_name, status_kind=favourites_kind or kind,
+                           **presentation(items), category_id=category_id, category_name=category_name, status_kind=favourites_kind or kind,
                            custom_list=custom_list, grouped=grouped, total=total, offset=offset,
                            next_offset=next_offset, more=next_offset < total,
                            grouped_platform=grouped_platform, grouped_format=grouped_format,
@@ -506,14 +510,15 @@ def item(item_id):
 
 def render_item(record):
     from .presentation import movie_flag
+    from .jellyfin import detail, presentation
     from .seasons import series_cards, series_home
 
     kind = record.title.media_type
     if request.headers.get("X-Shelfspace-Dialog"):
-        return render_template("item_preview.html", item=record, kind=kind, status=record.ownership_status,
+        return render_template("item_preview.html", digital=detail(record), **presentation(), item=record, kind=kind, status=record.ownership_status,
                                info_id=series_home(record) if kind == "tv" else record.id,
                                progress_options=STATUS_OPTIONS[kind])
-    return render_template("item.html", **form_context(record, kind, record.ownership_status),
+    return render_template("item.html", digital=detail(record), **presentation(), **form_context(record, kind, record.ownership_status),
                            flag=movie_flag(record.title) if kind == "movie" else None,
                            seasons=series_cards(record) if kind == "tv" else [])
 

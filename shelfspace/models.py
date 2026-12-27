@@ -10,6 +10,30 @@ def now():
     return datetime.utcnow()
 
 
+class JellyfinConfig(db.Model):
+    __tablename__ = "jellyfin_config"
+    id = db.Column(db.Integer, primary_key=True)
+    data = db.Column(db.JSON, nullable=False)
+
+
+class DigitalMedia(db.Model):
+    __tablename__ = "jellyfin_media"
+    id = db.Column(db.String, primary_key=True)
+    kind = db.Column(db.String, nullable=False, index=True)
+    library = db.Column(db.String, nullable=False)
+    series = db.Column(db.String, index=True)
+    title = db.Column(db.String, nullable=False)
+    year = db.Column(db.Integer)
+    info = db.Column(db.JSON, nullable=False)
+
+
+class DigitalMatch(db.Model):
+    __tablename__ = "jellyfin_matches"
+    item_id = db.Column(db.ForeignKey("collection_items.id", ondelete="CASCADE"), primary_key=True)
+    state = db.Column(db.String, nullable=False, index=True)
+    details = db.Column(db.JSON, nullable=False)
+
+
 class Artwork(db.Model):
     __tablename__ = "artwork_assets"
     id = db.Column(db.Integer, primary_key=True)

@@ -78,7 +78,9 @@ def read_marker(marker):
     record = json.loads(raw)
     if (not isinstance(record, dict) or not isinstance(record.get("backup"), str)
             or not RECOVERY_NAME.fullmatch(record["backup"]) or not isinstance(record.get("database_sha256"), str)
-            or not DIGEST.fullmatch(record["database_sha256"])):
+            or not DIGEST.fullmatch(record["database_sha256"])
+            or ("local_sha256" in record and (not isinstance(record["local_sha256"], str)
+                                             or not DIGEST.fullmatch(record["local_sha256"])))):
         raise TransferError("The interrupted Transfer marker is invalid.")
     return record
 
@@ -92,7 +94,7 @@ def recover_pending(root, database):
     backup = root / "backups" / record["backup"]
     # The same path is reused after repeated interruptions to avoid accumulating large copies.
     rollback = root / "temporary" / ROLLBACK
-    if not rollback.is_file() or file_entry(rollback, "").sha256 != record["database_sha256"]:
+    if not rollback.is_file() or file_entry(rollback, "").sha256 != record.get("local_sha256", record["database_sha256"]):
         recovery_database(backup, rollback, record["database_sha256"])
     else:
         with inspect_database(rollback) as connection:
@@ -116,6 +118,11 @@ def create_recovery(root, stage):
             raise TransferError("The pre-import recovery backup failed verification.")
     old_db = stage / "previous.sqlite3"
     digest = recovery_database(landing, old_db)
+    # The recovery ZIP is portable. Keep private integration state only in
+    # the short-lived, separately verified rollback copy until activation commits.
+    from .jellyfin import config
+    if config():
+        copy_database(database_file(), old_db)
     sync_file(old_db)
     durable_replace(old_db, root / "temporary" / ROLLBACK)
     backup = root / "backups" / f"pre-transfer-{uuid.uuid4().hex}.zip"
@@ -126,7 +133,8 @@ def create_recovery(root, stage):
 
 def write_marker(root, stage, backup, digest):
     temporary = stage / "pending.json"
-    temporary.write_text(json.dumps({"backup": backup.name, "database_sha256": digest}), encoding="ascii")
+    temporary.write_text(json.dumps({"backup": backup.name, "database_sha256": digest,
+                                     "local_sha256": file_entry(root / "temporary" / ROLLBACK, "").sha256}), encoding="ascii")
     sync_file(temporary)
     durable_replace(temporary, root / MARKER)
 

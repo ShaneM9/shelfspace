@@ -22,6 +22,7 @@
   <a href="#preferences">General and appearance</a>
   <a href="#platforms">Platforms</a>
   <a href="#formats">Formats</a>
+  <a href="#jellyfin">Jellyfin</a>
   <a href="#integrations">Metadata Providers</a>
   <a href="#storage">Storage and maintenance</a>
   <a href="#backup">Backup and restore</a>
@@ -72,6 +73,7 @@
 <div class="form-grid">{{ ui.field('name','Display label','text',row.name if row else '',true) }}{{ ui.field('ratio','Case width / height','decimal',row.ratio if row else 0.69) }}</div>
 <label class="check"><input type="checkbox" name="visible" {{ 'checked' if not row or row.visible }}>Show in format choices</label><button class="button secondary">Save format</button></form></details>{% endfor %}
 </section>
+{% include "_jellyfin.html" %}
 <section class="settings-card" id="integrations"><h2>Metadata Providers</h2>
 <form method="post" action="{{ url_for('main.provider_order') }}">
 {{ ui.csrf() }}

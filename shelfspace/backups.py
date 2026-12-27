@@ -25,7 +25,7 @@ MAX_RESTORE = 8 * 1024 ** 3
 
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
-SUPPORTED_SCHEMAS = ("0004", "0005", "0006", "0007", "0008", "0009", "0010")
+SUPPORTED_SCHEMAS = ("0004", "0005", "0006", "0007", "0008", "0009", "0010", "0011")
 SCHEMA_SQL = "SELECT type, name, tbl_name, sql FROM sqlite_schema"
 
 
@@ -57,11 +57,30 @@ def revision(connection):
     return result[0] if result else None
 
 
+LOCAL_TABLES = ("jellyfin_matches", "jellyfin_media", "jellyfin_config")
+
+
+def strip_local(connection):
+    if revision(connection) >= "0011":
+        connection.execute("PRAGMA secure_delete=ON")
+        for table in LOCAL_TABLES:
+            connection.execute(f"DELETE FROM {table}")
+
+
+def portable_snapshot(path):
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute("PRAGMA trusted_schema=OFF")
+        strip_local(connection)
+        connection.commit()
+        connection.execute("VACUUM")
+
+
 def make_backup(destination):
     root = current_app.config["DATA_DIR"]
     with tempfile.TemporaryDirectory(dir=root / "temporary") as tmp:
         snapshot = Path(tmp) / "shelfspace.sqlite3"
         copy_database(database_file(), snapshot)
+        portable_snapshot(snapshot)
         with closing(sqlite3.connect(snapshot)) as target:
             assets = list(target.execute("SELECT path, digest FROM artwork_assets"))
             version = revision(target)
@@ -149,6 +168,7 @@ def restore(upload, pre_restore):
             staged = folder / digest
             staged.write_bytes(content)
 
+        portable_snapshot(snapshot)
         make_backup(pre_restore)
         for path, digest in assets.items():
             dest = root / path

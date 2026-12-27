@@ -296,7 +296,7 @@ def test_archive_rejection_and_extensions(profiles, tmp_path):
     assert b"Preserve this" in receiver.get("/home").data
 
 
-@pytest.mark.parametrize("revision", ["0004", "0005", "0006", "0007", "0008", "0009"])
+@pytest.mark.parametrize("revision", ["0004", "0005", "0006", "0007", "0008", "0009", "0010"])
 def test_older_revisions_and_failed_migration(profiles, tmp_path, monkeypatch, revision):
     from shelfspace import transfer_data
 

@@ -221,12 +221,13 @@ def test_category_query_count(app, client):
 
 
 @pytest.mark.parametrize("edition", list(Edition))
-def test_beta_upgrade(make_app, tmp_path, edition):
+@pytest.mark.parametrize("baseline", ["0009", "0010"])
+def test_beta_upgrade(make_app, tmp_path, edition, baseline):
     root = tmp_path / "previous"
     root.mkdir()
     database = root / "shelfspace.sqlite3"
     with make_app(edition).app_context():
-        migrate_file(database, "0009")
+        migrate_file(database, baseline)
     with closing(sqlite3.connect(database)) as connection:
         connection.executescript("""
             INSERT INTO media_titles(id,media_type,title) VALUES(4,'game','Original'),(6,'music','Legacy');
@@ -237,6 +238,12 @@ def test_beta_upgrade(make_app, tmp_path, edition):
             INSERT INTO custom_list_items(list_id,item_id) VALUES(2,7);
             INSERT INTO app_settings(key,value) VALUES('currency','"EUR"');
         """)
+        if baseline == "0010":
+            connection.executescript("""
+                INSERT INTO collection_items(id,title_id,ownership_status) VALUES(9,6,'owned');
+                INSERT INTO collection_categories(id,media_type,name,name_key,position) VALUES(8,'music','Live','live',0);
+                INSERT INTO item_categories(item_id,category_id) VALUES(9,8);
+            """)
     upgraded = make_app(edition, root)
     with upgraded.app_context():
         item = db.session.get(Item, 7)
@@ -244,7 +251,10 @@ def test_beta_upgrade(make_app, tmp_path, edition):
         assert item.progress == "Playing" and item.cover.id == 8 and item.memberships[0].list_id == 2
         assert db.session.get(Setting, "currency").value == "EUR"
         assert db.session.get(Title, 6).media_type == "music"
-        assert not db.session.scalars(db.select(Category)).all()
+        if baseline == "0010":
+            assert db.session.get(Item, 9).categories[0].name == "Live"
+        else:
+            assert not db.session.scalars(db.select(Category)).all()
         assert not db.session.execute(db.text("PRAGMA foreign_key_check")).all()
     assert len(list((root / "backups").glob("pre-migration-*"))) == 1
 

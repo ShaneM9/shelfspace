@@ -9,7 +9,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parent
 versions = run_path(str(ROOT / "shelfspace/version.py"))
-FILES = ("compose.yaml", ".env.example", "SERVER_EDITION.md", "INSTALL.md", "TRANSFER.md",
+FILES = ("compose.yaml", ".env.example", "SERVER_EDITION.md", "INSTALL.md", "TRANSFER.md", "JELLYFIN.md",
          "LICENSE", "THIRD_PARTY.md")
 SERVER_META = "shelfspace-server-update.json"
 PROOFS = ("shelfspace-desktop-provenance.sigstore.json", "shelfspace-server-provenance.sigstore.json")

@@ -281,6 +281,8 @@ def normalise(path, *, remove_orphans=False):
             raise TransferError("The collection has too many settings for one Transfer archive.")
         db.executemany("DELETE FROM app_settings WHERE key=?", [(key,) for key in preferences_to_remove(db)])
         db.execute("DELETE FROM provider_usage")
+        from .backups import strip_local
+        strip_local(db)
         for table, column in URL_COLUMNS:
             for identifier, link in db.execute(f"SELECT rowid, {column} FROM {table} WHERE {column} IS NOT NULL"):
                 safe = portable_url(link)
@@ -330,6 +332,9 @@ def read_artwork(db):
 def inspect_collection(path, revision, scratch):
     with inspect_database(path) as db:
         check_schema(db, revision, scratch)
+        from .backups import LOCAL_TABLES
+        if revision >= "0011" and any(db.execute(f"SELECT 1 FROM {table} LIMIT 1").fetchone() for table in LOCAL_TABLES):
+            raise TransferError("The archive contains installation-specific integration data.")
         if next(preferences_to_remove(db), None) is not None or db.execute("SELECT 1 FROM provider_usage LIMIT 1").fetchone():
             raise TransferError("The archive contains invalid preferences or non-portable settings.")
         if db.execute(f"SELECT 1 FROM artwork_assets WHERE id NOT IN ({art_references(db)} EXCEPT SELECT NULL) LIMIT 1").fetchone():

@@ -25,4 +25,6 @@ From the repository root on Windows with Python 3.11 x64, run the following in P
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm Shelfspace.spec
 ```
 
+For optional digital availability, see [Jellyfin setup](JELLYFIN.md). Desktop connects directly and uses its system credential store.
+
 The local output is `dist\Shelfspace.exe`. Release automation verifies the Windows version resource and tests a standalone copy before renaming it.

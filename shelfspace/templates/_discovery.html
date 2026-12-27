@@ -7,6 +7,7 @@
       <div class="chips"><span>{{ ui.icon(pick.title.media_type) }} Recommended</span>
         {% for genre in pick.title.genres[:2] %}<span>{{ genre.name }}</span>{% endfor %}
       </div>
+      {{ ui.availability(pick.id) }}
       <h2>{{ pick.title.title }}</h2>
       <p>{{ pick.title.description or [types[pick.title.media_type],pick.title.release_year,pick.platform.name if pick.platform else none,pick.format.name if pick.format else none]|reject('none')|join(' · ') }}</p>
       <a class="button" href="{{ url_for('main.item',item_id=pick.id) }}">More info…</a>
@@ -43,6 +44,7 @@
   {% for row in watching %}
     <a class="watch-tile{{ ' tone-' ~ discover_kind if discover_kind in category_labels and not row.art }}" data-modal href="{{ url_for('main.item',item_id=row.id) }}" data-browse-item="{{ row.id }}">
       {% if row.art %}<img src="{{ url_for('main.artwork',asset_id=row.art) }}" alt="">{% endif %}
+      {{ ui.availability(row.id) }}
       <strong>{{ row.title }}</strong><progress class="meter" value="{{ row.percent }}" max="100" aria-label="Progress"></progress>
     </a>
   {% endfor %}

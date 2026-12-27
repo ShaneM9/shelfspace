@@ -128,6 +128,10 @@ Store complete backups on protected or encrypted storage. Copy the backup and th
 
 On the intended NAS, keep the live profile on the NVMe application volume and copy verified, protected backups to independent storage, which may include a separate HDD-backed volume. RAID 1 protects against a disk failure. Keep a further backup outside the NAS to protect against deletion, device loss or failure of the whole unit. Scheduling and UGOS paths are Stage 5E work.
 
+## Jellyfin discovery
+
+The owner can connect a restricted Jellyfin user in Settings. See [Jellyfin setup and container networking](JELLYFIN.md). Protect the profile token files and full backups. No metadata provider credentials or Compose variables change.
+
 ## Troubleshooting
 
 - **Missing profile or owner store:** Verify the bind source and both `shelfspace.sqlite3` and `security.sqlite3`. Only run `init` for a fresh installation or an explicitly selected preview profile being converted to authenticated use. Recover a missing production database from backup.

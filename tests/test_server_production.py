@@ -66,9 +66,9 @@ def test_private_routes_require_owner(profile):
     client = app.test_client()
     assert client.get("/", base_url=ORIGIN).location == "/auth/login"
     for path in ("/home", "/item/1", "/art/1", "/settings", "/analytics/stats", "/analytics/fun",
-                 "/api/metadata/search", "/settings/transfer/download/secret", "/item/1/download", "/export/json"):
+                 "/item/1/digital", "/api/metadata/search", "/settings/transfer/download/secret", "/item/1/download", "/export/json"):
         assert client.get(path, base_url=ORIGIN).status_code in {401, 303}, path
-    for path in ("/item/new", "/settings/provider/tmdb", "/settings/maintain", "/settings/restore",
+    for path in ("/item/new", "/item/1/digital", "/settings/jellyfin", "/settings/provider/tmdb", "/settings/maintain", "/settings/restore",
                  "/settings/backup", "/settings/transfer/export", "/settings/transfer/preview",
                  "/settings/transfer/activate", "/auth/password", "/auth/logout"):
         assert client.post(path, base_url=ORIGIN, headers={"Origin": ORIGIN}).status_code == 401, path

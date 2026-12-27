@@ -23,7 +23,7 @@ class Capabilities:
     server_administration: CapabilityState = "disabled"
     network_access: CapabilityState = "disabled"
     user_authentication: CapabilityState = "disabled"
-    media_server_integration: CapabilityState = "disabled"
+    media_server_integration: CapabilityState = "available"
     integrated_playback: CapabilityState = "disabled"
     remote_playback: CapabilityState = "disabled"
 
@@ -41,7 +41,7 @@ EDITIONS = {
     )),
     Edition.SERVER: EditionProfile("Shelfspace: Server Edition", "Shelfspace SE", Capabilities(
         server_administration="available", network_access="reserved", user_authentication="reserved",
-        media_server_integration="reserved", integrated_playback="reserved", remote_playback="reserved",
+        integrated_playback="reserved", remote_playback="reserved",
     )),
 }
 

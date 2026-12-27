@@ -134,15 +134,6 @@ body:has(.settings-notices) .back-top { display:none; }
 .poster { aspect-ratio:var(--poster-ratio,2/3); max-height:100%; border:none; box-shadow:0 .9rem 1.5rem #05040aad; }
 .item-body .poster { max-height:26.5rem; }
 .poster img { position:absolute; inset:0; }
-.play {
-  position:absolute; width:42%; max-width:8rem; border-radius:50%; aspect-ratio:1; display:grid; place-items:center;
-  padding:0; border:2px solid #fffc; background:#16131e52; color:white; backdrop-filter:blur(2px);
-  filter:drop-shadow(0 3px 9px #0008); opacity:0; pointer-events:none; transform:scale(.87);
-  transition:opacity .23s,transform .23s;
-}
-.play svg { width:50%; height:50%; }
-.case-cover:hover .play,.play:focus-visible { opacity:1; pointer-events:auto; transform:scale(1); }
-.play:hover { background:#1c172e91; }
 .progress-control label { display:flex; align-items:center; justify-content:space-between; color:var(--accent-light); }
 .progress-control select:not([multiple]):not([size]) {
   width:auto; max-width:70%; min-height:2rem; padding-block:0; padding-right:1.6rem;
@@ -218,7 +209,50 @@ a.season-card:hover .case-cover { outline:2px solid var(--accent-light); }
 .season-edit summary { color:var(--accent-light); }
 .episode { display:grid; grid-template-columns:clamp(10rem,22vw,18rem) minmax(0,1fr); gap:1.6rem; padding:1.2rem 0; border-top:1px solid #ffffff1c; align-items:center; }
 .episode .case-cover { aspect-ratio:16/9; }
-.episode .play { width:28%; }
+
+/* Read-only digital discovery */
+.digital-badge,.jf-seasons span {
+  display:inline-flex; gap:.28rem; align-items:center; border:1px solid #ffffff26;
+  border-radius:.55rem; padding:.26rem .45rem; background:#101018ee; color:#bfdbff; font-size:.76rem;
+}
+.digital-badge { position:absolute; bottom:.45rem; left:.4rem; z-index:1; font-weight:650; }
+.case-cover:has(.case-status) .digital-badge { top:.4rem; bottom:auto; }
+.watch-tile .digital-badge { bottom:1.6rem; }
+.spotlight-copy .digital-badge { position:static; margin-top:.4rem; }
+.jf-available { color:#8be4c5; }
+.jf-review,.jf-partial,.jf-warning,.jf-stale { color:#ffd497; }
+.jf-missing { color:#ffaabb; }
+.digital-section,.jf-row,.jf-stats>div {
+  background:#1d1c2ae6; border:1px solid #ffffff1a; border-radius:.85rem; padding:.9rem 1rem;
+  margin:.55rem 0; font-size:.91rem; overflow-wrap:anywhere;
+}
+.item-identity:has(.digital-section) { overflow:auto; justify-content:flex-start; padding-right:.35rem; }
+.item-identity:has(.digital-section)>* { flex-shrink:0; }
+.item-identity:has(.digital-section) .item-description { -webkit-line-clamp:2; margin:.45rem 0; }
+.item-identity .digital-section { padding:.6rem .8rem; font-size:.85rem; }
+.jf-heading,.jf-links,.jf-row,.jf-search,.jf-choices,.jf-seasons {
+  display:flex; flex-wrap:wrap; gap:.5rem .9rem; align-items:center;
+}
+.jf-heading,.jf-row { justify-content:space-between; }
+.jf-heading small { font-size:.78rem; }
+.jf-detail,.jf-seasons { margin:.5rem 0; }
+.jf-links,.jf-search,.jf-choices { margin:.85rem 0; }
+.jf-panel,.jf-manager { overflow-wrap:anywhere; }
+.jf-manager { max-width:65rem; margin:1.8rem auto 5rem; }
+.jf-manager h2 { margin-top:2rem; }
+.jf-row p { margin:.4rem 0; }
+.jf-row>div:first-child { flex:1 1 18rem; min-width:0; }
+.jf-row .jf-links { margin:.35rem 0; gap:.5rem; }
+.jf-linked { border-color:#8be4c555; }
+.jf-search input { flex:1 1 12rem; }
+.jf-panel a,.jf-manager a,.digital-section a { color:var(--accent-light); font-weight:600; }
+.jf-login { margin-top:1rem; border-top:1px solid #ffffff1a; padding-top:1rem; }
+.jf-login summary { color:var(--accent-light); cursor:pointer; margin-bottom:.7rem; }
+.jf-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(7rem,1fr)); gap:.5rem; }
+.jf-stats>div { background:#ffffff06; color:#ccc9dc; padding:.75rem; margin:0; font-size:.82rem; }
+.jf-stats strong { display:block; font-size:1.4rem; color:white; margin-bottom:.25rem; }
+.jf-libraries { margin:1rem 0; }
+.jf-panel label { margin:.5rem 0; }
 .episode h2 { font-size:1.2rem; }
 .episode p { color:#ccc8d5; max-width:85ch; }
 .episode .meter { margin-top:1rem; }

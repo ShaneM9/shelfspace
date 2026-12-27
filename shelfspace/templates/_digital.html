@@ -1,0 +1,17 @@
+{% if digital %}
+<section class="digital-section">
+  <div class="jf-heading"><strong>Digital Library</strong><span class="jf-{{ digital.state }}">{{ digital_labels[digital.state] }}</span></div>
+  {% if digital_stale %}<span class="jf-warning">Cached · {{ jf.status if jf.status != 'Connected' else 'Refresh to verify' }}</span>{% endif %}
+  {% for entry in digital.summary %}
+  <div class="jf-detail">
+    <b>{{ entry.title }}</b> · {{ entry.note }} · {{ entry.method }}
+    {% if entry.seasons %}<div class="jf-seasons">{% for season in entry.seasons %}<span>{{ season }}</span>{% endfor %}</div>{% endif %}
+  </div>
+  {% endfor %}
+  <div class="jf-heading">
+    <small class="muted">{{ 'Checked ' ~ jf.success|replace('T',' ') ~ ' UTC' if jf.success else 'Refresh your selected libraries to begin' }}</small>
+    {% if jf.success %}<a href="{{ url_for('main.digital',item_id=item.id) }}">Manage associations</a>
+    {% else %}<a href="{{ url_for('main.settings',_anchor='jellyfin') }}">Jellyfin settings</a>{% endif %}
+  </div>
+</section>
+{% endif %}

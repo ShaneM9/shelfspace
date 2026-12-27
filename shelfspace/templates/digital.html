@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% import "_components.html" as ui with context %}
+{% macro decision(id, choices) %}
+<form method="post" class="jf-links">{{ ui.csrf() }}
+  <input type="hidden" name="media" value="{{ id }}"><input type="hidden" name="snapshot" value="{{ jf.snapshot }}">
+  {% for action, caption in choices %}<button class="button {{ 'secondary' if action!='link' }}" name="action" value="{{ action }}">{{ caption }}</button>{% endfor %}
+</form>
+{% endmacro %}
+{% block content %}
+<section class="jf-manager">
+  <a class="crumb" href="{{ url_for('main.item',item_id=item.id) }}">← Back to {{ item.title.title }}</a>
+  <h1>Digital Library</h1>
+  <p>{{ item.title.title }} · {{ types[item.title.media_type] }} {{ item.title.release_year or '' }}{% if item.edition or item.format %} · {{ item.edition or item.format.name }}{% endif %}</p>
+  {% if digital_stale %}<p class="jf-warning">Cached results · {{ jf.status }}. Refresh in <a href="{{ url_for('main.settings',_anchor='jellyfin') }}">Settings</a>.</p>{% endif %}
+  {% for entry in digital.summary %}
+  <article class="jf-row jf-linked">
+    <div><strong>{{ entry.title }}</strong> · {{ entry.method }}<br>{{ entry.note }}
+      {% if entry.seasons %}<div class="jf-seasons">{% for s in entry.seasons %}<span>{{ s }}</span>{% endfor %}</div>{% endif %}
+    </div>
+    <div>{% if entry.seasons %}<a href="{{ url_for('main.digital', item_id=item.id, series=entry.id) }}">Inspect episodes</a>{% endif %}
+    {{ decision(entry.id, [('remove','Remove link')]) }}</div>
+  </article>
+  {% endfor %}
+  <h2>{{ 'Series recordings' if series else 'Review matches' if digital.suggestions and not q else 'Find a recording' }}</h2>
+  <form class="jf-search" method="get">
+    <input type="search" name="q" aria-label="Search selected libraries" value="{{ q }}" placeholder="Search cached titles or Jellyfin IDs" maxlength="160">
+    <button class="button">Search</button>
+    {% if q or series %}<a href="{{ url_for('main.digital',item_id=item.id) }}">Reset</a>{% endif %}
+  </form>
+  <p class="muted">Link additional recordings for compilations. Replace removes all current links. Removed and rejected matches stay excluded until reconsidered.</p>
+  {% for row in rows %}
+    {% set info = row.info %}
+    <article class="jf-row">
+      <div>
+        <strong>{{ row.title }}</strong> {{ row.year or '' }}
+        {% if info.original and info.original != row.title %} · {{ info.original }}{% endif %}
+        <p>{{ row.kind }} · {{ jf.libraries.get(row.library, 'Previous library') }}
+        {% if info.runtime %} · {{ info.runtime }} min{% endif %}
+        {% if info.versions and info.versions > 1 %} · {{ info.versions }} versions{% endif %}
+        {% if info.series_name %} · {{ info.series_name }}{% endif %}
+        {% if info.season is not none %} · S{{ info.season }}{% endif %}
+        {% if info.index is not none %} · {{ 'Season ' if row.kind=='Season' else 'E' }}{{ info.index }}{% if info.end %}–{{ info.end }}{% endif %}{% endif %}</p>
+        <small class="muted">{% for name,value in info.providers.items() %}{{ name|upper }} {{ value }} · {% endfor %}ID {{ row.id }}</small>
+        {% if row.kind == 'Series' %}<br><a href="{{ url_for('main.digital',item_id=item.id,series=row.id) }}">Inspect episodes</a>{% endif %}
+      </div>
+      {% if row.id in digital.links %}<span>Linked</span>
+      {% elif row.id in digital.rejected %}{{ decision(row.id,[('reconsider','Reconsider')]) }}
+      {% else %}{{ decision(row.id,[('link','Link')] + ([('replace','Replace all')] if digital.links else []) + [('reject','Reject')]) }}{% endif %}
+    </article>
+  {% else %}<p>No results. Check your library selections in <a href="{{ url_for('main.settings',_anchor='jellyfin') }}">Settings</a>.</p>{% endfor %}
+  <nav class="jf-links">
+    {% if offset %}<a href="{{ url_for('main.digital',item_id=item.id,q=q,series=series,offset=offset-30) }}">Previous</a>{% endif %}
+    {% if more %}<a href="{{ url_for('main.digital',item_id=item.id,q=q,series=series,offset=offset+30) }}">Next</a>{% endif %}
+  </nav>
+  {% if digital.rejected %}<details class="jf-login"><summary>Excluded matches ({{ digital.rejected|length }})</summary>
+  {% for key in digital.rejected %}<div class="jf-row">{{ rejected_names.get(key,key) }}{{ decision(key,[('reconsider','Reconsider')]) }}</div>{% endfor %}
+  </details>{% endif %}
+</section>
+{% endblock %}

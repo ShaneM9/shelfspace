@@ -59,6 +59,7 @@ def sizes():
 
 @bp.get("/settings")
 def settings():
+    from .jellyfin import overview
     status = {}
     service = current_app.extensions["providers"]
     catalogue = service.adapters["libretro"].status()
@@ -74,7 +75,7 @@ def settings():
                 status[provider] = "Public API ? no credentials required"
         except ProviderError:
             status[provider] = "Credential store unavailable"
-    return render_template("settings.html", platforms=all_rows(Platform, Platform.position, Platform.name),
+    return render_template("settings.html", jellyfin=overview(), platforms=all_rows(Platform, Platform.position, Platform.name),
                            formats=all_rows(Format, Format.name), options=OPTIONS, toggles=TOGGLES,
                            providers=PROVIDERS, usage={row.provider: row for row in all_rows(Usage)},
                            catalogue=catalogue, libretro_platforms=libretro_platform_choices(),
@@ -350,7 +351,10 @@ def restore_backup():
     root = current_app.config["DATA_DIR"]
     pre_restore = root / "backups" / f"pre-restore-{time.time_ns()}.zip"
     try:
+        from .jellyfin import config, retire
+        previous = config()
         restore(upload.stream, pre_restore)
+        retire(previous)
         from .retention import expire
         expire()
         current_app.extensions["providers"].clear()

@@ -207,12 +207,15 @@ def transfer_activate():
         flash("Confirm replacement before importing the collection.", "error")
         return go_to_transfer()
     try:
+        from .jellyfin import config, retire
+        previous = config()
         backup = activate(current_app.config["DATA_DIR"], active.directory, active.preview)
     except TRANSFER_ERRORS as error:
         if current_app.extensions["profile_access"].recovery_needed:
             return problem(error, "import the collection"), 503
         flash(problem(error, "import the collection"), "error")
     else:
+        retire(previous)
         flash(f"Collection imported. The previous collection was saved as {backup}.", "success")
     finally:
         set_draft("import", None)

@@ -355,14 +355,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             assert edited.ok
             active.get_by_role("link", name="Page Film 61").click()
             expect(dialog.get_by_role("link", name="More info")).to_be_visible()
-            expect(dialog.locator("[data-play]")).to_have_css("opacity", "0")
-            dialog.locator(".poster").hover()
-            expect(dialog.locator("[data-play]")).to_have_css("opacity", "1")
-            page.evaluate("window.playCount = 0; document.addEventListener('shelfspace:play', () => window.playCount++)")
-            dialog.locator(".poster").click(position={"x": 12, "y": 12})
-            assert page.evaluate("window.playCount") == 0
-            dialog.locator("[data-play]").click()
-            assert page.evaluate("window.playCount") == 1
+            expect(dialog.locator("[data-play]")).to_have_count(0)
             dialog.locator(".item-backdrop").evaluate("image => image.decode()")
             if snapshots:
                 page.screenshot(path=str(Path(snapshots) / "stage5-title.png"))
@@ -414,7 +407,7 @@ with TemporaryDirectory(ignore_cleanup_errors=True) as temporary, socket.socket(
             page.get_by_label("Episode count").fill("8")
             page.get_by_role("button", name="Save season").click()
             expect(page.locator(".episode")).to_have_count(8)
-            expect(page.locator(".episode [data-play]")).to_have_count(8)
+            expect(page.locator(".episode [data-play]")).to_have_count(0)
             page.locator(".season-edit summary").click()
             expect(page.get_by_role("button", name="Refresh season")).to_be_visible()
             page.goto(url + "/settings#storage")

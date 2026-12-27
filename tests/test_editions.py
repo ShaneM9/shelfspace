@@ -77,7 +77,8 @@ def test_edition_boundaries(make_app, monkeypatch):
     assert capabilities.collection == capabilities.analytics == capabilities.data_portability == "available"
     assert capabilities.server_administration == "available"
     assert capabilities.network_access == capabilities.user_authentication == "reserved"
-    assert capabilities.media_server_integration == capabilities.integrated_playback == capabilities.remote_playback == "reserved"
+    assert capabilities.media_server_integration == "available"
+    assert capabilities.integrated_playback == capabilities.remote_playback == "reserved"
 
 
 def test_runtime_configuration(tmp_path, monkeypatch):
@@ -156,7 +157,7 @@ def test_startup_snapshots_old_data_and_refuses_unknown_revision(make_app, tmp_p
         assert connection.execute("SELECT value FROM app_settings WHERE key = 'currency'").fetchone() == ('"EUR"',)
 
     with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0010",)
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone() == ("0011",)
         connection.execute("UPDATE alembic_version SET version_num = '9999'")
         connection.commit()
     with pytest.raises(RuntimeError, match="Unsupported Shelfspace database revision"):

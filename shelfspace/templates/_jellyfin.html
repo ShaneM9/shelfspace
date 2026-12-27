@@ -1,0 +1,69 @@
+{% set jf = jellyfin.data %}
+{% set endpoint = url_for('main.jellyfin_settings') %}
+<section class="settings-card jf-panel" id="jellyfin">
+  <div class="settings-card-heading">
+    <h2>Jellyfin</h2>
+    <span class="settings-badge {{ 'success' if jf.enabled and jf.status == 'Connected' }}" role="status">{{ 'Not configured' if not jf else jf.status if jf.enabled else 'Configured but disabled' }}</span>
+  </div>
+  {% if jf %}
+    <h3>{{ jf.name }} <small class="muted">· {{ jf.version }}</small></h3>
+    <p class="muted">{{ jf.username }} · {{ jf.url }}</p>
+    {% if jf.enabled %}
+    {% if jf.error %}<p class="settings-feedback warning">{{ jf.error }}</p>{% endif %}
+    <div class="jf-stats">
+      <div><strong>{{ jf.count or 0 }}</strong>Discovered</div>
+      <div><strong>{{ jellyfin.matched }}</strong>Linked</div>
+      <div><strong>{{ jellyfin.unmatched }}</strong>Unmatched</div>
+      <div><strong>{{ jellyfin.review }}</strong>Need review</div>
+      <div><strong>{{ jellyfin.missing }}</strong>Inaccessible</div>
+      {% if jellyfin.stale %}<div><strong>{{ jellyfin.matched }}</strong>Cached links</div>{% endif %}
+    </div>
+    <p class="muted">Last refresh · {{ jf.success|replace('T',' ') ~ ' UTC' if jf.success else 'Never' }}<br>
+    Last attempt · {{ jf.attempted|replace('T',' ') ~ ' UTC' if jf.attempted else 'Never' }}</p>
+    {% if jellyfin.stale %}<p class="jf-warning">Showing cached results. Refresh to verify availability.</p>{% endif %}
+    {% if jellyfin.busy %}
+      <p>Reading selected libraries in the background. You can keep browsing.</p>
+      <a class="button secondary" href="{{ url_for('main.settings',_anchor='jellyfin') }}">Check progress</a>
+    {% else %}
+      <form action="{{ endpoint }}" method="post" class="jf-libraries">{{ ui.csrf() }}
+        <h3>Libraries to match</h3>
+        <div class="jf-choices">
+        {% for id,name in jf.libraries.items() %}<label class="check"><input type="checkbox" name="library" value="{{ id }}" {{ 'checked' if id in jf.selected }}>{{ name }}</label>
+        {% else %}<span class="muted">No video libraries found. Check user permissions and test the connection again.</span>{% endfor %}
+        </div>
+        <div class="settings-actions">
+          {% if jf.libraries or jf.success %}<button class="button" name="action" value="refresh">Save and refresh</button>{% endif %}
+          <button class="button secondary" name="action" value="test">Test connection</button>
+        </div>
+      </form>
+    {% endif %}
+    <nav class="jf-links" aria-label="Review owned titles">
+      {% for key,label in [('review','Review matches'),('none','Find unlinked titles'),('missing','Inspect missing links')] %}
+      <a href="{{ url_for('main.collection',status='owned',kind='all',digital=key) }}">{{ label }}</a>{% endfor %}
+    </nav>
+    {% endif %}
+  {% else %}
+    <p>See which titles have a digital copy. Shelfspace reads your selected libraries and leaves Jellyfin media and watch history untouched.</p>
+  {% endif %}
+  {% if not jellyfin.busy %}
+  {% if jf %}<details class="jf-login"><summary>Sign in again</summary>{% endif %}
+  <form action="{{ endpoint }}" method="post">{{ ui.csrf() }}
+    <label>Jellyfin server URL<input name="url" type="url" value="{{ jf.url or '' }}" placeholder="https://media.example.org/jellyfin" maxlength="500" required {{ 'readonly' if jf }}></label>
+    <div class="form-grid">
+      <label>Jellyfin username<input name="username" value="{{ jf.username or '' }}" maxlength="200" autocomplete="off" required></label>
+      <label>Jellyfin password<input type="password" name="password" maxlength="1024" autocomplete="off"></label>
+    </div>
+    <p class="muted">Use a restricted Jellyfin user and HTTPS. HTTP exposes credentials in transit. Shelfspace saves a session token and discards your password.</p>
+    <button class="button" name="action" value="connect">Save and connect</button>
+  </form>
+  {% if jf %}</details>
+    <form method="post" action="{{ endpoint }}" class="settings-actions">{{ ui.csrf() }}
+      <button class="button secondary" name="action" value="{{ 'disable' if jf.enabled else 'enable' }}">{{ 'Disable' if jf.enabled else 'Enable' }}</button>
+    </form>
+    <details class="jf-login"><summary>Disconnect or change server</summary>
+      <p>Clear the connection, cached media and all match decisions on this installation. Your collection and Jellyfin media will stay intact.</p>
+      <form method="post" action="{{ endpoint }}">{{ ui.csrf() }}<button class="button danger" name="action" value="disconnect">Disconnect and clear</button></form>
+    </details>
+  {% endif %}
+  {% endif %}
+</section>

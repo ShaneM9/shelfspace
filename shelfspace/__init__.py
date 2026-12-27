@@ -138,7 +138,9 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
         app.logger.setLevel(policy.log_level)
 
     from .routes import bp
-    from . import transfer_routes
+    from . import jellyfin, transfer_routes
+    with app.app_context():
+        jellyfin.initialise(app)
     from .providers import ProviderService
     from .demo import demo_command
 
@@ -185,6 +187,8 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
             abort(400)
         if request.endpoint not in {"static", "main.health"}:
             exclusive = request.endpoint in TRANSFER_WRITES or request.endpoint in {"main.restore_backup", "updates.install"}
+            if exclusive and app.extensions["jellyfin"].gate.locked():
+                return "A Jellyfin operation is in progress. Try again when it finishes.", 503
             if not access.acquire(exclusive):
                 if access.recovery_needed:
                     return "Restart Shelfspace to recover the previous collection.", 503
@@ -204,6 +208,9 @@ def create_app(config=None, *, edition: Edition = Edition.DESKTOP):
                 require_space(data, (request.content_length or ARCHIVE_LIMIT) + 16 * MIB)
             except ValueError:
                 return "There is not enough free space to receive this Transfer archive.", 507
+        if request.endpoint in {"main.jellyfin_settings", "main.digital"}:
+            request.max_content_length = 64 * 1024
+            request.max_form_parts = 510
         if mutation:
             origin = request.headers.get("Origin")
             if not policy and origin and origin != request.host_url.rstrip("/"):

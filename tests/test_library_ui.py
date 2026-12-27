@@ -82,7 +82,7 @@ def test_preview_and_details(client, submit, kind, options):
     full = client.get(link).text
     assert "Delete item" in full and "Manage lists" in full
     for view in (preview, full):
-        assert ("data-play=" in view) == (kind in {"movie", "tv"})
+        assert "data-play=" not in view
 
 
 def test_tv_seasons_per_copy_and_legacy_selections(app, client, submit):

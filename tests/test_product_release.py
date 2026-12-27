@@ -25,7 +25,7 @@ def test_product_version_guard(monkeypatch):
 
 
 @pytest.mark.parametrize("version", ["1.4.0", "1.4.0-beta.2"])
-@pytest.mark.parametrize("schema", ["0009", "0010"])
+@pytest.mark.parametrize("schema", ["0009", "0010", "0011"])
 def test_release_round_trip(tmp_path, monkeypatch, version, schema):
     # Exercise the actual packager and both consumers with one synthetic publication.
     monkeypatch.setitem(release.versions["product_version"].__globals__, "PRODUCT_VERSION", version)
