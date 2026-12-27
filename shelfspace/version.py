@@ -2,7 +2,7 @@
 
 import re
 
-PRODUCT_VERSION = "0.2.0-beta.1"
+PRODUCT_VERSION = "0.2.0-beta.2"
 VERSIONS = dict.fromkeys(("desktop", "server"), PRODUCT_VERSION)
 
 SEMVER = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?")
